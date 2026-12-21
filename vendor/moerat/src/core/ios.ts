@@ -57,14 +57,14 @@ export function trackStyle(
         : value === "tinted"
           ? 1
           : 0.5;
-  const black = light ? sample(t, 103, 129, 169) : 52;
+  const black = light ? sample(t, 103, 133, 169) : 52;
   const white = light ? 234 : sample(t, 167, 167, 109);
-  const gray = light ? sample(t, 170, 184, 203) : sample(t, 129, 129, 90);
+  const gray = light ? sample(t, 170, 191, 203) : sample(t, 129, 129, 90);
   const alpha = 1 - (white - black) / 255;
   const fill = black / alpha;
   const brightness = (gray - black) / 128 / (1 - alpha);
   const blur = sample(t, 5, 10, 16);
-  const chroma = light ? 1.9 : 1.38;
+  const chroma = light ? 1.48 : 1.33;
   return {
     "--lg-track-tint": tint
       ? `color-mix(in srgb, ${tint} ${light ? 90 : 66}%, transparent)`

@@ -24,7 +24,7 @@ export interface GlassSegmentedProps extends Omit<ComponentPropsWithRef<"div">, 
     segmentRadius?: RadiusSpec;
     /**
      * Draw labels in the glass instead of using native text and icons, so the lifted lens
-     * magnifies and bends them at its rim. Default: true.
+     * magnifies and bends them at its rim. Defaults off for scrolling iOS strips.
      */
     labelsInGlass?: boolean;
     bleed?: number;

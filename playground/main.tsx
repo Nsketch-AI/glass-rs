@@ -18,6 +18,7 @@ declare const __HAS_CLIP__: boolean;
 declare const __HAS_GRID__: boolean;
 const query = new URLSearchParams(location.search);
 const test = query.get("feed");
+const compare = query.get("compare") === "1";
 const repo = "https://github.com/Nsketch-AI/glass-rs";
 const current = () =>
   REGISTRY.find(
@@ -26,6 +27,7 @@ const current = () =>
 const initial = (entry: Entry) => ({
   ...defaultValuesOf(entry),
   ...(entry.id === "segmented" ? { floating: "on" } : {}),
+  ...(compare ? { reference: "240" } : {}),
 });
 const swatches = [
   "#ff6961",
@@ -137,7 +139,7 @@ function App() {
   });
   const [mode, setMode] = useState("Preview");
   const [bg, setBg] = useState<Backdrop>(
-    test && __HAS_CLIP__ ? "video" : "photo",
+    (test || compare) && __HAS_CLIP__ ? "video" : "photo",
   );
   const [photo, setPhoto] = useState(PHOTOS.at(-1)!);
   const [clip, setClip] = useState(__HAS_CLIP__ ? "/clip.mp4" : "");

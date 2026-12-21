@@ -17,6 +17,7 @@
 //   GLASS_SWITCH   0 bodies, 1 switch toggle thumb, 0 pills
 //   GLASS_BAR      1 body, 1 non-thumb lens, >=0 pills (lifted tab bar / segmented)
 //   GLASS_MULTI    0 or >1 bodies, 0 lenses, 0 pills (groups, split toolbars, morphing menus)
+//   GLASS_PICKER   1 live compositor track, optional lifted capsule and pills
 //   GLASS_EXTENDED general fallback
 //
 // Functions keep a single return and set every out parameter up front. With early returns in
@@ -52,7 +53,6 @@ uniform int uFrosted;
 uniform float uInvFrostGamma;
 
 uniform sampler2D uLabels;
-uniform int uNativeTrack;
 uniform int uLabeled; // 0 none, 1 native colors, 2 moving selection accent, -1 selection without labels
 uniform vec4 uSelectionColor;
 uniform vec4 uLabelMap;
@@ -526,7 +526,7 @@ vec3 bodyColor(vec2 p, Field f, float tabLift) {
   return mix(lit, seen, 0.22 * tabLift);
 }
 
-#if defined(GLASS_PILLS) || defined(GLASS_BAR) || defined(GLASS_EXTENDED)
+#if defined(GLASS_PILLS) || defined(GLASS_BAR) || defined(GLASS_EXTENDED) || defined(GLASS_PICKER)
 vec4 pillsAt(vec2 p, out float selected) {
   selected = 0.0;
   vec4 sum = vec4(0.0);
@@ -583,6 +583,7 @@ vec2 tabRay(vec2 p, vec2 image, vec2 n, float within, float size, out float spre
 }
 #endif
 
+#ifndef GLASS_PICKER
 vec4 groundAt(vec2 p, bool includeLabels, float spread, float tabLift) {
 #if defined(GLASS_MULTI) || defined(GLASS_EXTENDED)
   if (uBodyEnd <= 0) return vec4(0.0);
@@ -672,6 +673,7 @@ vec4 groundAt(vec2 p, bool includeLabels, float spread, float tabLift) {
   }
   return vec4(body * cover, cover + dark);
 }
+#endif
 #endif
 
 #if defined(GLASS_SLIDER) || defined(GLASS_SWITCH) || defined(GLASS_EXTENDED)
@@ -1086,9 +1088,114 @@ vec4 composeWithLens(vec2 p) {
 }
 #endif
 
+#ifdef GLASS_PICKER
+// Regular iOS segmented controls keep the moving frosted center in the
+// compositor. Draw only the two refracting boundaries, text and pill here.
+vec4 screenOver(vec4 ground, vec3 rgb, float a) {
+  return mix(ground, vec4(rgb, 1.0), a);
+}
+
+vec4 pickerAt(vec2 p) {
+  float bar = shapeDistanceOnly(0, p);
+  float selected;
+  vec4 result = pillsAt(p, selected);
+  float d = 1e5;
+  float lift = 0.0;
+  float cover = 0.0;
+  float band = 0.0;
+  vec2 n = vec2(0.0);
+  vec2 image = p;
+  if (uLensEnd == 2) {
+    vec4 box = uBox[1];
+    float r = min(box.z, box.w);
+    vec2 delta = p - box.xy;
+    vec2 radial = delta - clamp(delta, r - box.zw, box.zw - r);
+    float span = length(radial);
+    n = radial / max(span, 1e-4);
+    d = span - r;
+    cover = coverage(d) * uShape[1].z;
+    lift = uShape[1].x * cover;
+    band = max(1.0, r * 0.44);
+    image = box.xy + delta / max(uShape[1].y, 1e-3);
+    selected = max(selected, cover);
+    float shade = (1.0 - coverage(d)) * (1.0 - smoothstep(0.0, band, d));
+    result = screenOver(result, vec3(0.0), 0.10 * shade * uShape[1].x);
+  }
+
+  // The lifted lens bends both horizontal lips of the track into the
+  // selector. The exposed strip follows the sharp video, even during a drag.
+  float shoulder = (1.0 - smoothstep(0.0, band + 0.001, -d)) * lift;
+  float bent = bar + band * (0.35 * lift - 0.18 * shoulder * abs(n.x));
+  float reveal = smoothstep(-1.2, 1.2, bent) * lift;
+  float hair = max(0.40, uPixel * 0.82);
+  float vertical = clamp(abs(p.y - uBox[0].y) / max(uBox[0].w, 1.0), 0.0, 1.0);
+  if (reveal > 0.0) {
+    vec2 at = image + n * (band * (0.8 - 1.38 * shoulder));
+    vec3 video = sharpAt(at);
+    // Tangential refraction is strongest near the four transitions from
+    // the flat spine to the rounded ends. Leave the straight spans neutral.
+    float corner = abs(n.x * n.y) * 2.0;
+    float split = shoulder * corner * band * 0.14;
+    if (split > 0.04) {
+      video.r = sharpAt(at + split * n).r;
+      video.b = sharpAt(at - split * n).b;
+    }
+    result = screenOver(result, video, reveal * (0.93 + 0.07 * shoulder));
+  }
+  float lip = 1.0 - smoothstep(0.0, 1.55 * hair, abs(bent + hair));
+  float outline = 1.0 - smoothstep(0.0, 1.65 * hair, abs(bent - 0.24 * hair));
+  // Refract the live frame across the resting rim, never over the flat face.
+  if (abs(bar + 0.8) < 1.2 && lift < 1.0) {
+    vec2 inward = shapeField(0, p).n * (2.4 + 3.0 * lip);
+    float bend = (1.0 - smoothstep(0.0, 1.2, abs(bar + 0.8))) * (1.0 - lift);
+    result = screenOver(result, sharpAt(p - inward), bend * 0.22);
+  }
+  result = screenOver(result, vec3(0.0), outline * mix(0.51, 0.08, vertical));
+  result = screenOver(result, vec3(1.0), lip * vertical * mix(0.27, 0.19, uOptics.x));
+
+  if (uLabeled > 0 && bar < 0.0) {
+    // The image pinches at each end of the capsule. Split the three
+    // wavelengths at the lip only, keeping the center of each glyph sharp.
+    float turn = shoulder * abs(n.x);
+    vec2 at = mix(p, image, cover) - n * (turn * band * 0.52);
+    vec2 uv = at * uLabelMap.xy + uLabelMap.zw;
+    vec4 label = textureLod(uLabels, uv, 0.0);
+    if (turn > 0.001) {
+      vec2 offset = vec2(n.x * 0.39, n.y * 0.68 + 0.93) * turn * uLabelMap.xy;
+      vec4 red = textureLod(uLabels, uv - offset, 0.0);
+      vec4 blue = textureLod(uLabels, uv + offset, 0.0);
+      vec3 mask = vec3(red.a, label.a, blue.a);
+      float opacity = max(mask.r, max(mask.g, mask.b));
+      // Include a complementary fringe for black type on a light face.
+      vec3 rgb = vec3(red.r, label.g, blue.b) + (opacity - mask) * (1.0 - uOptics.x);
+      // Spread the refracted stroke over the footprint of the ray.
+      vec4 diffuse = (red + label + blue) / 3.0;
+      label = mix(diffuse, vec4(rgb, opacity), 0.53) * (1.0 - 0.34 * turn);
+    } else if (uLabeled == 2) {
+      label.rgb = mix(label.rgb, uSelectionColor.rgb * label.a, selected * uSelectionColor.a);
+    }
+    result = label + result * (1.0 - label.a);
+  }
+  if (uLensEnd == 2) {
+    // A dark outer contour on the curved ends and a thin reflected line
+    // along the horizontal tangent. Both follow the deformed normal.
+    float strength = uShape[1].z * uShape[1].x;
+    float contour = 1.0 - smoothstep(0.0, 1.65 * hair, abs(d));
+    float glint = 1.0 - smoothstep(0.0, 1.75 * hair, abs(d + 1.45 * hair));
+    result = screenOver(result, vec3(0.0), strength * contour * mix(0.10, 0.42, abs(n.x)));
+    float catchLight = pow(max(0.0, dot(n, vec2(-0.61, -0.79))), 8.0);
+    float reflection = mix(0.08, 0.20, abs(n.y)) + 0.23 * catchLight;
+    result = screenOver(result, vec3(0.94, 0.97, 1.0), strength * glint * reflection);
+  }
+  return result;
+}
+#endif
+
 void main() {
   vec2 p = gl_FragCoord.xy * uFragToLocal.xy + uFragToLocal.zw;
-#if defined(GLASS_COMPACT_BAR)
+#if defined(GLASS_PICKER)
+  vec4 color = pickerAt(p);
+#elif defined(GLASS_COMPACT_BAR)
   // Keep a single ground evaluation and label read, even at the tab bevel.
   vec2 sampleAt = p;
   lensLabelAt = p;
@@ -1141,24 +1248,6 @@ void main() {
   vec4 color = composeWithLens(p);
 #else
   vec4 color = groundAt(p, true, 0.0, 0.0);
-#endif
-#if defined(GLASS_PILLS) || defined(GLASS_BAR) || defined(GLASS_EXTENDED)
-  // White labels stay in the DOM. The flat center uses the browser's live
-  // backdrop so a delayed video upload cannot replace it with an older tile.
-  // Keep the optical edges, shadow and pill premultiplied in the GPU layer.
-  if (uNativeTrack == 1 && color.a > 0.0) {
-    float depth = -shapeDistanceOnly(0, p);
-    float weight = 1.0 - smoothstep(0.0, 2.5, depth);
-    if (uLensEnd == 2) {
-      float edge = abs(shapeDistanceOnly(1, p));
-      float shoulder = 1.0 - smoothstep(0.0, 6.0, edge);
-      float lens = 1.0 - smoothstep(-1.0, 1.0, shapeDistanceOnly(1, p));
-      weight = max(weight, uShape[1].z * max(shoulder, 0.38 * lens));
-    }
-    float selection;
-    vec4 ink = pillsAt(p, selection);
-    color = mix(ink, color, weight);
-  }
 #endif
   outColor = color * uOpacity;
 }

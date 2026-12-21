@@ -1,5 +1,5 @@
 "use client";
-import { C as e, a as t, d as n, i as r, l as i, p as a, r as o, s, t as c, u as l, v as u } from "./rubber-band-Bgxop0lL.js";
+import { C as e, a as t, d as n, i as r, l as i, p as a, r as o, s, t as c, u as l, v as u } from "./rubber-band-DyubS8bq.js";
 import { Children as d, cloneElement as f, createContext as p, createElement as m, isValidElement as h, useCallback as g, useContext as _, useEffect as v, useId as y, useInsertionEffect as b, useLayoutEffect as x, useMemo as S, useRef as C, useState as w } from "react";
 import { Fragment as T, jsx as E, jsxs as D } from "react/jsx-runtime";
 import { createPortal as O } from "react-dom";
@@ -254,13 +254,13 @@ function me(e, t, n = !1) {
 //#endregion
 //#region vendor/moerat/src/react/scene.tsx
 var he = null, ge = null, _e = () => he ??= Promise.all([
-	import("./engine-CbtETdBp.js"),
-	import("./client-BIUotBz1.js").then((e) => (e.warmRenderWorker(), e)),
+	import("./engine-B1KYqiSq.js"),
+	import("./client-DVnkJwRP.js").then((e) => (e.warmRenderWorker(), e)),
 	import("./capture-yX8YpLWU.js")
 ]).then(([e, t, n]) => (e.primeEngineModules(t.createRenderClient, n.createCapture), ge = e), (e) => {
 	throw he = null, e;
 }), ve = () => {
-	typeof window > "u" || (ge ? import("./client-BIUotBz1.js").then((e) => e.warmRenderWorker()) : _e()).catch(() => {});
+	typeof window > "u" || (ge ? import("./client-DVnkJwRP.js").then((e) => e.warmRenderWorker()) : _e()).catch(() => {});
 };
 function Q(e, t) {
 	return Object.is(e.preset, t.preset) && Object.is(e.material, t.material) && Object.is(e.appearance, t.appearance) && Object.is(e.tintAmount, t.tintAmount) && Object.is(e.backdrop, t.backdrop) && Object.is(e.telemetry, t.telemetry) && Object.is(e.adaptive, t.adaptive) && Object.is(e.specular, t.specular);
@@ -452,8 +452,8 @@ function xe({ specular: e, material: t, tint: n, radius: r, labelsInGlass: i, bl
 		})
 	});
 }
-function $({ onPointerDown: e, disabled: t, ...n }) {
-	let r = Se(t);
+function Se({ onPointerDown: e, disabled: t, ...n }) {
+	let r = $(t);
 	return /* @__PURE__ */ E("button", {
 		...n,
 		disabled: t,
@@ -462,7 +462,7 @@ function $({ onPointerDown: e, disabled: t, ...n }) {
 		}
 	});
 }
-function Se(e = !1, t = "action") {
+function $(e = !1, t = "action") {
 	let n = z(), r = ne(), i = C(null), a = C(null), o = C(null);
 	return P(() => () => {
 		o.current?.(), a.current?.(), i.current = null;
@@ -539,7 +539,7 @@ function we(e) {
 		body: !0,
 		overhang: void 0,
 		lensHeight: void 0
-	}), w = g && h(g) ? g : null, T = w?.type ?? v, D = T === "button" || T === "a" || x.role === "button" || w?.props.role === "button" || !!x.onClick || !!w?.props.onClick, O = Se(!D || !!w?.props.disabled || !!x.disabled, "surface");
+	}), w = g && h(g) ? g : null, T = w?.type ?? v, D = T === "button" || T === "a" || x.role === "button" || w?.props.role === "button" || !!x.onClick || !!w?.props.onClick, O = $(!D || !!w?.props.disabled || !!x.disabled, "surface");
 	if (D) {
 		let e = x.onPointerDown;
 		x.onPointerDown = (t) => {
@@ -1529,7 +1529,7 @@ function It({ direction: e = "horizontal", ...t }) {
 }
 function Lt({ variant: e = "secondary", closeOnClick: t = !0, tint: n, type: r = "button", onClick: i, style: a, ...o }) {
 	let s = kt("GlassDialogAction");
-	return /* @__PURE__ */ E($, {
+	return /* @__PURE__ */ E(Se, {
 		...o,
 		type: r,
 		"data-lg-dialog-action": e,
@@ -1797,7 +1797,7 @@ function dn({ side: e = "bottom", align: t = "start", offset: r = 0, alignOffset
 		bleed: void 0,
 		overhang: void 0,
 		lensHeight: void 0
-	}), $ = G(L, be, O), Se = g(() => {
+	}), Se = G(L, be, O), $ = g(() => {
 		let n = L.current, i = X.current;
 		if (!n || !i) return;
 		let a = F.trigger.current, s = F.sub ? null : F.point, c = null;
@@ -1909,10 +1909,10 @@ function dn({ side: e = "bottom", align: t = "start", offset: r = 0, alignOffset
 		F.point
 	]), P(() => {
 		if (!R) return;
-		Se();
+		$();
 		let e = 0, t = (t) => {
 			t?.target === X.current || e || (e = requestAnimationFrame(() => {
-				e = 0, Se();
+				e = 0, $();
 			}));
 		};
 		window.addEventListener("resize", t), window.addEventListener("scroll", t, {
@@ -1925,7 +1925,7 @@ function dn({ side: e = "bottom", align: t = "start", offset: r = 0, alignOffset
 		};
 	}, [
 		R,
-		Se,
+		$,
 		F.trigger
 	]);
 	let we = C(c);
@@ -1963,7 +1963,7 @@ function dn({ side: e = "bottom", align: t = "start", offset: r = 0, alignOffset
 		I,
 		d,
 		xe,
-		Se,
+		$,
 		k,
 		J,
 		N
@@ -2147,7 +2147,7 @@ function dn({ side: e = "bottom", align: t = "start", offset: r = 0, alignOffset
 	};
 	return /* @__PURE__ */ E("div", {
 		...ee,
-		ref: $,
+		ref: Se,
 		id: F.popupId,
 		role: k,
 		"aria-labelledby": ee["aria-label"] ? void 0 : ee["aria-labelledby"] ?? F.triggerId,
@@ -2282,7 +2282,7 @@ function fn({ target: e }) {
 	}, [e]), null;
 }
 function pn({ onSelect: e, closeOnSelect: t = !0, disabled: n = !1, icon: r, subtitle: i, destructive: a, detail: o, role: s = "menuitem", checked: c, current: l, tint: u, label: d, render: p, children: m, onClick: g, onKeyDown: _, ref: v, ...y }) {
-	let b = Wt("GlassMenuItem"), x = Se(n, "row"), S = C(null), w = G(S, v, Qt(p)), O = () => {
+	let b = Wt("GlassMenuItem"), x = $(n, "row"), S = C(null), w = G(S, v, Qt(p)), O = () => {
 		if (n) return;
 		let r = new Event("select", { cancelable: !0 });
 		e?.(r), t && !r.defaultPrevented && b.closeAll();
@@ -2436,7 +2436,7 @@ function _n({ onOpenChange: e, presentation: t = "stack", children: n, ...r }) {
 	});
 }
 function vn({ icon: e, subtitle: t, destructive: n, detail: r, disabled: i = !1, tint: a, label: o, current: s, children: c, ref: l, onClick: u, onKeyDown: d, ...f }) {
-	let p = Wt("GlassMenuSubmenuTrigger"), m = Se(i, "row"), h = G(p.trigger, l), g = p.popupId.slice(0, -6);
+	let p = Wt("GlassMenuSubmenuTrigger"), m = $(i, "row"), h = G(p.trigger, l), g = p.popupId.slice(0, -6);
 	return /* @__PURE__ */ D("div", {
 		role: "menuitem",
 		tabIndex: -1,
@@ -2872,7 +2872,7 @@ function Ln({ label: e, placeholder: t, value: n, defaultValue: r = "", onValueC
 				open: y,
 				ring: u
 			}),
-			l ? /* @__PURE__ */ E($, {
+			l ? /* @__PURE__ */ E(Se, {
 				type: "button",
 				ref: g,
 				disabled: a,
@@ -2898,14 +2898,14 @@ function Ln({ label: e, placeholder: t, value: n, defaultValue: r = "", onValueC
 					e.nativeEvent.isComposing || (s && e.key === "Enter" && (e.preventDefault(), T()), !s && (f || l) && e.key === "Escape" && (e.preventDefault(), f ? S() : b()));
 				}
 			}),
-			s ? /* @__PURE__ */ E($, {
+			s ? /* @__PURE__ */ E(Se, {
 				type: "button",
 				"data-lg-send": "",
 				"aria-label": c,
 				disabled: a || !f.trim(),
 				onClick: T,
 				children: /* @__PURE__ */ E(Pn, { path: "M12 20V4m-7 7 7-7 7 7" })
-			}) : f && /* @__PURE__ */ E($, {
+			}) : f && /* @__PURE__ */ E(Se, {
 				type: "button",
 				"aria-label": "Clear search",
 				disabled: a,
@@ -2934,12 +2934,12 @@ function Bn({ children: e, action: t, onDismiss: n, ...r }) {
 		radius: 22,
 		children: [
 			/* @__PURE__ */ E("output", { children: e }),
-			t && /* @__PURE__ */ E($, {
+			t && /* @__PURE__ */ E(Se, {
 				type: "button",
 				onClick: t.onClick,
 				children: t.label
 			}),
-			n && /* @__PURE__ */ E($, {
+			n && /* @__PURE__ */ E(Se, {
 				type: "button",
 				"aria-label": "Dismiss",
 				onClick: n,
@@ -3000,7 +3000,7 @@ var Hn = [
 	1
 ], Wn = p(null), Gn = "[data-lg-segment]", Kn = (e, t, n) => t >= e.x && t < e.x + e.width && n >= e.y && n < e.y + e.height;
 function qn({ value: e, defaultValue: t = null, onValueChange: n, kind: r = "tabs", scrollable: i = !1, disabled: a = !1, specular: o, material: c, tint: l, radius: u = "capsule", segmentRadius: d, labelsInGlass: f, bleed: p, floating: m = !1, appearance: h, name: v, ref: y, children: b, onPointerDown: x, onPointerMove: O, onPointerLeave: A, onPointerUp: M, onPointerCancel: N, onLostPointerCapture: F, onKeyDown: L, fold: R, ...re }) {
-	let B = z(), V = "data-lg-tabbar" in re, H = _(k), U = H?.preset, W = (U === "ios-dark" || U === "ios-light") && !V, K = (h ?? (U === "ios-light" ? "light" : "dark")) === "light", q = C(null), J = f ?? !W, se = W && !J && (c ?? B?.material) === "regular" && typeof CSS < "u" && (!l || CSS.supports("color", "color-mix(in srgb, red, blue)")) && (CSS.supports("backdrop-filter", "blur(1px)") || CSS.supports("-webkit-backdrop-filter", "blur(1px)")), Y = ne(), [ce, X] = ae(e, t, (e) => {
+	let B = z(), V = "data-lg-tabbar" in re, H = _(k), U = H?.preset, W = (U === "ios-dark" || U === "ios-light") && !V, K = (h ?? (U === "ios-light" ? "light" : "dark")) === "light", q = C(null), J = f ?? !(W && i), se = W && (c ?? B?.material) === "regular" && typeof CSS < "u" && (!l || CSS.supports("color", "color-mix(in srgb, red, blue)")) && (CSS.supports("backdrop-filter", "blur(1px)") || CSS.supports("-webkit-backdrop-filter", "blur(1px)")), Y = ne(), [ce, X] = ae(e, t, (e) => {
 		e !== null && n?.(e);
 	}), [le, ue] = w(0), [me, he] = w(0), ge = m && (c ?? B?.material) === "regular", { ref: _e, surface: ve, element: Q } = ie({
 		specular: o,
@@ -3016,21 +3016,17 @@ function qn({ value: e, defaultValue: t = null, onValueChange: n, kind: r = "tab
 		shadowLift: ge && !W ? 1 : 0,
 		appearance: h,
 		steady: !!R
-	}), ye = G(_e, y), be = C(void 0), xe = C(m), $ = C(null), Se = C(null), Ce = C([]), we = C(null), Te = C(null), Ee = I(), De = C(ce);
+	}), ye = G(_e, y), be = C(void 0), xe = W ? "ios" : m ? "tabBar" : "segmented", Se = C(xe), $ = C(null), Ce = C(null), we = C([]), Te = C(null), Ee = C(null), De = I(), Oe = C(ce);
 	P(() => {
-		De.current = ce;
+		Oe.current = ce;
 	}, [ce]);
-	let Oe = oe(ve, "lens", (e, t) => {
-		let n = $.current, r = Se.current?.layout;
+	let ke = oe(ve, "lens", (e, t) => {
+		let n = $.current, r = Ce.current?.layout;
 		if (!n || !r || !Y) return {
 			shapes: [],
 			moving: !1
 		};
-		let i = n.advance(t, e), a = W ? {
-			...i,
-			bar: r.bar,
-			barLight: 0
-		} : i, o = Y.lensShapes(a, {
+		let i = n.advance(t, e), a = Y.lensShapes(i, {
 			bar: u,
 			segment: d ?? null,
 			restBar: r.bar,
@@ -3038,22 +3034,22 @@ function qn({ value: e, defaultValue: t = null, onValueChange: n, kind: r = "tab
 			pillTint: W ? K ? Un : Hn : void 0,
 			nativeTrack: se,
 			tabBar: V
-		}), s = R?.current?.(o, r.bar, Ce.current, e, t);
-		return s ? {
-			shapes: s.shapes,
-			moving: s.moving || a.moving
+		}), o = R?.current?.(a, r.bar, we.current, e, t);
+		return o ? {
+			shapes: o.shapes,
+			moving: o.moving || i.moving
 		} : {
-			shapes: o,
-			moving: a.moving
+			shapes: a,
+			moving: i.moving
 		};
 	}, "still");
-	P(() => Oe(), [
-		Oe,
+	P(() => ke(), [
+		ke,
 		W,
 		K,
 		se
 	]);
-	let ke = g(() => {
+	let Ae = g(() => {
 		if (!Q) return null;
 		let e = [...Q.querySelectorAll(Gn)].filter((e) => e.closest("[data-lg-segmented]") === Q), t = {
 			layout: {
@@ -3069,11 +3065,11 @@ function qn({ value: e, defaultValue: t = null, onValueChange: n, kind: r = "tab
 			},
 			values: e.map((e) => e.dataset.value ?? "")
 		};
-		return Se.current = t, t;
-	}, [Q]), Ae = g(() => {
-		let e = ke();
+		return Ce.current = t, t;
+	}, [Q]), je = g(() => {
+		let e = Ae();
 		if (!e || !Y || !Q) return null;
-		let t = Math.max(0, e.values.indexOf(De.current ?? ""));
+		let t = Math.max(0, e.values.indexOf(Oe.current ?? ""));
 		be.current = Y.resolveColor("var(--_lg-selection, #0091ff)", Q) ?? void 0;
 		let n = V ? {
 			...e.layout,
@@ -3083,25 +3079,25 @@ function qn({ value: e, defaultValue: t = null, onValueChange: n, kind: r = "tab
 				width: e.width + 8
 			}))
 		} : e.layout;
-		Ce.current = n.segments, !$.current || xe.current !== m ? (xe.current = m, $.current = Y.createLensMachine(n, t, {
+		we.current = n.segments, !$.current || Se.current !== xe ? (Se.current = xe, $.current = Y.createLensMachine(n, t, {
 			reducedMotion: te,
-			profile: m ? "tabBar" : "segmented"
-		})) : ($.current.layout(n), De.current !== null && t !== $.current.selected && $.current.select(t, !R?.current));
-		let r = Y.lensRoom(n, m ? "tabBar" : "segmented");
-		return ue(r.lensHeight), he(r.overhang), Oe(), $.current;
+			profile: xe
+		})) : ($.current.layout(n), Oe.current !== null && t !== $.current.selected && $.current.select(t, !R?.current));
+		let r = Y.lensRoom(n, xe);
+		return ue(r.lensHeight), he(r.overhang), ke(), $.current;
 	}, [
 		Q,
+		Ae,
 		ke,
-		Oe,
 		Y,
-		m,
+		xe,
 		R,
 		V
 	]);
 	P(() => {
 		if (!Q) return;
-		Ae();
-		let e = typeof ResizeObserver < "u" ? new ResizeObserver(() => Ae()) : null, t = () => {
+		je();
+		let e = typeof ResizeObserver < "u" ? new ResizeObserver(() => je()) : null, t = () => {
 			if (e) {
 				e.disconnect(), e.observe(Q);
 				for (let t of Q.querySelectorAll(Gn)) e.observe(t);
@@ -3109,7 +3105,7 @@ function qn({ value: e, defaultValue: t = null, onValueChange: n, kind: r = "tab
 		};
 		t();
 		let n = new MutationObserver(() => {
-			t(), Ae();
+			t(), je();
 		});
 		n.observe(Q, {
 			childList: !0,
@@ -3118,7 +3114,7 @@ function qn({ value: e, defaultValue: t = null, onValueChange: n, kind: r = "tab
 			attributeFilter: ["disabled", "data-value"]
 		});
 		let r = new MutationObserver(() => {
-			Y && (be.current = Y.resolveColor("var(--_lg-selection, #0091ff)", Q) ?? void 0, Oe());
+			Y && (be.current = Y.resolveColor("var(--_lg-selection, #0091ff)", Q) ?? void 0, ke());
 		});
 		return r.observe(Q, {
 			attributes: !0,
@@ -3132,9 +3128,9 @@ function qn({ value: e, defaultValue: t = null, onValueChange: n, kind: r = "tab
 		};
 	}, [
 		Q,
-		Ae,
+		je,
 		Y,
-		Oe
+		ke
 	]), P(() => {
 		let e = q.current, t = e?.querySelector("[data-lg-segment][data-selected]");
 		if (!e || !t) return;
@@ -3144,25 +3140,25 @@ function qn({ value: e, defaultValue: t = null, onValueChange: n, kind: r = "tab
 			behavior: te() ? "instant" : "smooth"
 		});
 	}, [i, ce]), P(() => {
-		let e = $.current, t = Se.current?.values;
+		let e = $.current, t = Ce.current?.values;
 		if (!e || !t) return;
 		let n = t.indexOf(ce ?? "");
-		n >= 0 && n !== e.selected && (e.select(n), Oe());
-	}, [ce, Oe]);
-	let je = (e) => {
-		let t = Se.current?.values[e];
+		n >= 0 && n !== e.selected && (e.select(n), ke());
+	}, [ce, ke]);
+	let Me = (e) => {
+		let t = Ce.current?.values[e];
 		t !== void 0 && X(t);
-	}, Me = (e) => {
-		let t = Se.current?.layout;
+	}, Ne = (e) => {
+		let t = Ce.current?.layout;
 		return t ? t.segments.findIndex((n) => Kn({
 			...n,
 			y: 0,
 			height: t.bar.height
 		}, e.x, e.y)) : -1;
-	}, Ne = (e) => {
-		let t = Se.current?.layout;
+	}, Pe = (e) => {
+		let t = Ce.current?.layout;
 		if (!t || t.segments.length === 0) return null;
-		let n = Me(e);
+		let n = Ne(e);
 		if (n < 0) {
 			let r = Infinity;
 			t.segments.forEach((t, i) => {
@@ -3171,40 +3167,40 @@ function qn({ value: e, defaultValue: t = null, onValueChange: n, kind: r = "tab
 			});
 		}
 		return t.disabled?.[n] ? null : n;
-	}, Pe = (e) => {
-		if (a) return !1;
-		let t = Ae(), n = Ne(e);
-		return !t || n === null ? !1 : (t.press(n, e), Oe(), !0);
 	}, Fe = (e) => {
-		Te.current !== e && (Te.current = e, $.current?.hover(e), Oe());
+		if (a) return !1;
+		let t = je(), n = Pe(e);
+		return !t || n === null ? !1 : (t.press(n, e), ke(), !0);
 	}, Ie = (e) => {
-		$.current?.move(e), Oe();
+		Ee.current !== e && (Ee.current = e, $.current?.hover(e), ke());
 	}, Le = (e) => {
+		$.current?.move(e), ke();
+	}, Re = (e) => {
 		let t = $.current;
 		if (!t) return;
 		let n = t.release(e);
-		e && (je(n), Ee.mark()), Oe();
+		e && (Me(n), De.mark()), ke();
 	};
 	P(() => {
 		let e = $.current;
-		!a || !e?.touching || (we.current = null, e.release(!1), Oe());
-	}, [a, Oe]);
-	let Re = pe(B, Q, {
-		down: Pe,
-		move: Ie,
-		up: Le
-	}, !a && !i), ze = g((e) => X(e), [X]), Be = S(() => ({
+		!a || !e?.touching || (Te.current = null, e.release(!1), ke());
+	}, [a, ke]);
+	let ze = pe(B, Q, {
+		down: Fe,
+		move: Le,
+		up: Re
+	}, !a && !i), Be = g((e) => X(e), [X]), Ve = S(() => ({
 		value: ce,
 		kind: r,
 		disabled: a,
-		select: ze,
-		consumeClick: Ee.consume
+		select: Be,
+		consumeClick: De.consume
 	}), [
 		ce,
 		r,
 		a,
-		ze,
-		Ee
+		Be,
+		De
 	]);
 	P(() => {
 		if (!Q) return;
@@ -3213,7 +3209,7 @@ function qn({ value: e, defaultValue: t = null, onValueChange: n, kind: r = "tab
 		let t = e.find((e) => !e.disabled);
 		t && (t.tabIndex = 0);
 	});
-	let Ve = (e) => {
+	let He = (e) => {
 		if (e.defaultPrevented || !Q) return;
 		let t = [...Q.querySelectorAll(Gn)].filter((e) => !e.disabled && e.closest("[data-lg-segmented]") === Q), n = t.findIndex((e) => e === document.activeElement);
 		if (n < 0) return;
@@ -3261,37 +3257,37 @@ function qn({ value: e, defaultValue: t = null, onValueChange: n, kind: r = "tab
 		"data-lg-backdrop": se || void 0,
 		"data-lg-scrollable": i || void 0,
 		"data-lg-native-labels": !J || void 0,
-		onKeyDown: Z(Ve, L),
+		onKeyDown: Z(He, L),
 		onPointerDown: Z((e) => {
-			e.defaultPrevented || e.button !== 0 || we.current !== null || !Q || Re && e.pointerType === "touch" || (Fe(null), Pe(fe(e, Q)) && (we.current = e.pointerId, ee(Q, e.pointerId)));
+			e.defaultPrevented || e.button !== 0 || Te.current !== null || !Q || ze && e.pointerType === "touch" || (Ie(null), Fe(fe(e, Q)) && (Te.current = e.pointerId, ee(Q, e.pointerId)));
 		}, x),
 		onPointerMove: Z((e) => {
 			if (Q) {
-				if (e.pointerId === we.current) Ie(fe(e, Q));
-				else if (!m && e.pointerType === "mouse" && we.current === null && !a) {
-					let t = Me(fe(e, Q));
-					Fe(t < 0 ? null : t);
+				if (e.pointerId === Te.current) Le(fe(e, Q));
+				else if (!m && e.pointerType === "mouse" && Te.current === null && !a) {
+					let t = Ne(fe(e, Q));
+					Ie(t < 0 ? null : t);
 				}
 			}
 		}, O),
-		onPointerLeave: Z(() => Fe(null), A),
+		onPointerLeave: Z(() => Ie(null), A),
 		onPointerUp: Z((e) => {
-			e.pointerId === we.current && (we.current = null, Le(!0));
+			e.pointerId === Te.current && (Te.current = null, Re(!0));
 		}, M),
 		onPointerCancel: Z((e) => {
-			e.pointerId === we.current && (we.current = null, Le(!1));
+			e.pointerId === Te.current && (Te.current = null, Re(!1));
 		}, N),
 		onLostPointerCapture: Z((e) => {
-			e.pointerId === we.current && (we.current = null, Le(!1));
+			e.pointerId === Te.current && (Te.current = null, Re(!1));
 		}, F),
 		children: /* @__PURE__ */ E(j, {
 			value: ve,
 			children: /* @__PURE__ */ E(Wn, {
-				value: Be,
+				value: Ve,
 				children: i ? /* @__PURE__ */ E("div", {
 					"data-lg-strip": "",
 					ref: q,
-					onScroll: Ae,
+					onScroll: je,
 					children: b
 				}) : b
 			})
@@ -3557,16 +3553,16 @@ function Xn({ value: e, defaultValue: n, onValueChange: i, onValueCommit: a, min
 		if (!t || d) return;
 		let n = t.fraction + (e - t.x) / t.width;
 		he.current = (n - Math.max(0, Math.min(1, n))) * Math.abs(t.width), ye(r(n, 1, L)), Q();
-	}, $ = (e) => {
+	}, Se = (e) => {
 		me.current && (Z.current = null, me.current = null, he.current = 0, le?.release(performance.now()), e && a?.(ge.current), Q());
 	};
 	P(() => {
-		d && $(!1);
+		d && Se(!1);
 	}, [d]);
-	let Se = pe(F, H, {
+	let $ = pe(F, H, {
 		down: (e) => be(e.x),
 		move: (e) => xe(e.x),
-		up: $
+		up: Se
 	}, !d), Ce = (e) => {
 		if (d || e.defaultPrevented) return;
 		let t = H ? getComputedStyle(H).direction === "rtl" : !1, n = l > 0 ? l : (c - s) / 100, r = Math.max(n, (c - s) / 10), i;
@@ -3612,19 +3608,19 @@ function Xn({ value: e, defaultValue: n, onValueChange: i, onValueCommit: a, min
 		"data-lg-slider": "",
 		"data-disabled": d || void 0,
 		onPointerDown: (e) => {
-			O?.(e), !(e.defaultPrevented || e.button !== 0 || Z.current !== null || !H) && (Se && e.pointerType === "touch" || be(fe(e, H).x) && (Z.current = e.pointerId, ee(H, e.pointerId), e.preventDefault()));
+			O?.(e), !(e.defaultPrevented || e.button !== 0 || Z.current !== null || !H) && ($ && e.pointerType === "touch" || be(fe(e, H).x) && (Z.current = e.pointerId, ee(H, e.pointerId), e.preventDefault()));
 		},
 		onPointerMove: (e) => {
 			k?.(e), e.pointerId === Z.current && H && xe(fe(e, H).x);
 		},
 		onPointerUp: (e) => {
-			A?.(e), e.pointerId === Z.current && $(!0);
+			A?.(e), e.pointerId === Z.current && Se(!0);
 		},
 		onPointerCancel: (e) => {
-			j?.(e), e.pointerId === Z.current && $(!1);
+			j?.(e), e.pointerId === Z.current && Se(!1);
 		},
 		onLostPointerCapture: (e) => {
-			M?.(e), e.pointerId === Z.current && $(!1);
+			M?.(e), e.pointerId === Z.current && Se(!1);
 		},
 		children: [
 			/* @__PURE__ */ E("div", {
@@ -3820,7 +3816,7 @@ function rr({ specular: e, material: t, tint: n, radius: r = "capsule", floating
 	});
 }
 function ir({ type: e = "button", ...t }) {
-	return /* @__PURE__ */ E($, {
+	return /* @__PURE__ */ E(Se, {
 		type: e,
 		"data-lg-toolbar-item": "",
 		...t
@@ -4148,7 +4144,7 @@ function wr({ radius: e = 28, alignItemWithTrigger: t = !0, offset: n, ...r }) {
 	});
 }
 function Tr({ value: e, disabled: t = !1, textValue: n, icon: r, description: i, children: a, onClick: o, onKeyDown: s, ref: c, ...l }) {
-	let u = Wt("GlassSelectOption"), d = Se(t, "row"), f = br("GlassSelectOption"), p = C(null), m = G(p, c), h = f.value === e;
+	let u = Wt("GlassSelectOption"), d = $(t, "row"), f = br("GlassSelectOption"), p = C(null), m = G(p, c), h = f.value === e;
 	return /* @__PURE__ */ D("div", {
 		...l,
 		ref: m,

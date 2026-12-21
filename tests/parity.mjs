@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { GlassScene, GlassSegmented, GlassVideo } from "@nsketch-ai/glass";
 
 // Compare a full motion trace before and after loading Rust, using the pinned
-// Moerat equations as the independent JS reference. Exercise both drag profiles.
+// Moerat equations as the independent JS reference. Exercise all three drag profiles.
 async function loadMotion() {
   const bundle = await build({
     configFile: false,
@@ -50,7 +50,7 @@ test("Moerat drag, stretch, reversal, edge resistance and release match in WASM"
   const api = await loadMotion();
   const run = () =>
     [60, 120].flatMap((hz) =>
-      ["tabBar", "segmented"].map((profile) => trace(api, hz, profile)),
+      ["tabBar", "segmented", "ios"].map((profile) => trace(api, hz, profile)),
     );
   const before = run();
   assert.ok(
@@ -65,6 +65,48 @@ test("Moerat drag, stretch, reversal, edge resistance and release match in WASM"
   assert.ok(api.solve({ dampingRatio: 1, response: 0.4 }, 75, -110, 0.053));
   compare(expected, solve());
   compare(before, run());
+});
+test("iOS picker keeps a 32 pt track fixed through lift, drag and release at 60 and 120 Hz", async () => {
+  const api = await loadMotion();
+  await api.preloadGlass();
+  const picker = {
+    bar: { x: 0, y: 0, width: 240, height: 32 },
+    segments: [2, 82, 162].map((x) => ({ x, y: 2, width: 76, height: 28 })),
+    dpr: 3,
+  };
+  for (const hz of [60, 120]) {
+    const m = api.createLensMachine(picker, 1, { profile: "ios" });
+    let frame;
+    const step = (i) => {
+      frame = m.advance(1 / hz, (i * 1000) / hz);
+      assert.deepEqual(frame.bar, picker.bar);
+      assert.equal(frame.barLight, 0);
+    };
+    m.press(1, { x: 120, y: 16 }, 0);
+    for (let i = 1; i <= hz / 2; i++) step(i);
+    assert.ok(Math.abs(frame.lens.width - 100) < 0.2);
+    assert.ok(Math.abs(frame.lens.height - 44) < 0.2);
+    m.move({ x: 270, y: 16 });
+    let widest = 0;
+    for (let i = hz / 2 + 1; i <= hz; i++) {
+      step(i);
+      widest = Math.max(widest, frame.lens.width);
+    }
+    assert.ok(widest > 101 && widest < 116);
+    // The lens yields beyond the last slot while its bar stays anchored.
+    assert.ok(frame.lens.x + frame.lens.width / 2 > 208);
+    assert.equal(m.release(true, 1000), 2);
+    for (let i = hz + 1; i <= hz * 2; i++) {
+      step(i);
+      if (i === hz + hz / 10) {
+        assert.ok(frame.lift > 0 && frame.lift < 0.7);
+        assert.ok(frame.pillAlpha > 0 && frame.pillAlpha < 0.6);
+      }
+    }
+    assert.equal(frame.lift, 0);
+    assert.equal(frame.pillAlpha, 1);
+    assert.equal(frame.pill.x, 162);
+  }
 });
 test("package renders a video and radio group on the server", () => {
   const html = renderToString(

@@ -163,6 +163,37 @@ export const segmentedDeform: DeformParams = {
   narrowest: -0.06,
   widest: 0.11,
 };
+// The iOS picker lifts a 28 pt selection to a 44 pt lens on a fixed track.
+// Express the outsets in face heights so they scale with custom controls.
+export const iosLens = {
+  ...segmentedLens,
+  lift: {
+    ...segmentedLens.lift,
+    rise: { dampingRatio: 0.87, response: 0.19 },
+    fall: clamped({ dampingRatio: 0.88, response: 0.28 }),
+  },
+  follow: { dampingRatio: 0.92, response: 0.19 },
+  pullLimit: 22,
+  resistance: 0.44,
+  recoil: { dampingRatio: 0.85, response: 0.42 },
+  fillReturn: clamped({ dampingRatio: 0.9, response: 0.54 }),
+  outsetAlong: 0.43,
+  outsetAcross: 2 / 7,
+  magnify: 1.035,
+  followSlopPx: 1,
+  minLiftMs: 110,
+} as const;
+
+export const iosDeform: DeformParams = {
+  spring: { dampingRatio: 0.65, response: 0.19 },
+  fastAt: 620,
+  fastest: 0.081,
+  jolt: 1.6,
+  narrowest: -0.025,
+  widest: 0.092,
+};
+export const iosSquashAcross = 0.84;
+
 export const segmentedSquashAcross = 2.4;
 export const tabSquashAcross = 2;
 

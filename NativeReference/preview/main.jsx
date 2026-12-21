@@ -188,6 +188,38 @@ function Scene(props) {
     </GlassScene>
   );
 }
+// Drive the same pointer path as a pen, leaving WebKit's real touch pad
+// available for separate direct-touch comparisons. Coordinates are in points.
+let marker;
+window.pairDrag = (phase, x, y, trace) => {
+  const bar = document.querySelector("[data-lg-segmented]");
+  if (!bar) return;
+  const rect = bar.getBoundingClientRect();
+  if (phase === "down" && Math.abs(x) > rect.width / 2) return;
+  if (trace) {
+    if (!marker) {
+      marker = document.createElement("div");
+      marker.style.cssText =
+        "position:fixed;pointer-events:none;z-index:1000;top:calc(50% + 42px);left:calc(50% - 2px);width:4px;height:8px;background:magenta";
+      document.body.appendChild(marker);
+    }
+    marker.hidden = phase === "up" || phase === "cancel";
+    marker.style.transform = "translateX(" + x + "px)";
+  }
+  bar.dispatchEvent(
+    new PointerEvent("pointer" + phase, {
+      pointerType: "pen",
+      pointerId: 2001,
+      isPrimary: true,
+      bubbles: true,
+      cancelable: true,
+      clientX: rect.x + rect.width / 2 + x,
+      clientY: rect.y + rect.height / 2 + y,
+      button: 0,
+      buttons: phase === "down" || phase === "move" ? 1 : 0,
+    }),
+  );
+};
 window.show = (props) => {
   document.documentElement.style.colorScheme = props.theme;
   root.render(<Scene {...props} />);

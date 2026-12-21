@@ -3,7 +3,7 @@
  *
  * The same lift drives the pill, magnification and rim, so a second press can interrupt
  * the handoff in either direction. A floating bar also swells and follows an outward pull.
- * Both profiles grow by an inset based on height, independently of the width of the tab.
+ * All profiles grow by an inset based on height, independently of the width of the tab.
  *
  * The constants are in `constants.ts`. Segments can be of any width: the lens
  * position is its centre along the bar, and its rest size is interpolated between segments.
@@ -74,7 +74,7 @@ export interface LensMachine {
  * "tabBar": a floating tab bar (the bar swells, the lens trails the finger on a soft spring and
  * squashes with speed). "segmented": a segmented control (`segmentedLens`).
  */
-export type LensProfile = "tabBar" | "segmented";
+export type LensProfile = "tabBar" | "segmented" | "ios";
 export declare function createLensMachine(initial: LensLayout, selected: number, options?: {
     reducedMotion?: () => boolean;
     profile?: LensProfile;

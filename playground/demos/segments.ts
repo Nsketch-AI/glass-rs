@@ -14,7 +14,7 @@ export const layouts = {
   ],
 };
 
-export function segments(layout?: string) {
+export function segments(layout?: string, reference?: string) {
   const labels = layouts[layout as keyof typeof layouts] ?? layouts.period;
   const selected = labels === layouts.period ? "Week" : labels[0]!;
   const scrollable = labels === layouts.categories;
@@ -24,6 +24,10 @@ export function segments(layout?: string) {
       ? "Period"
       : "Feed";
   const style =
-    labels === layouts.period ? undefined : { width: "min(408px, 100%)" };
+    labels === layouts.period
+      ? reference === "240"
+        ? { width: "min(240px, 100%)" }
+        : undefined
+      : { width: "min(408px, 100%)" };
   return { labels, selected, label, scrollable, style };
 }

@@ -34,7 +34,6 @@ const UNIFORMS = [
   "uFrosted",
   "uInvFrostGamma",
   "uLabels",
-  "uNativeTrack",
   "uLabeled",
   "uLabelMap",
   "uSelectionColor",
@@ -169,9 +168,10 @@ export const enum GlassVariant {
   Extended = 6,
   CompactBar = 7,
   TabDispersion = 8,
+  Picker = 9,
 }
 
-const VARIANT_COUNT = 9;
+const VARIANT_COUNT = 10;
 
 /**
  * The variants to link ahead of use, most wanted first, for a scene whose surfaces can show
@@ -205,6 +205,7 @@ const VARIANT_META: readonly {
   { name: "glass extended", macro: "GLASS_EXTENDED" },
   { name: "glass compact bar", macro: "GLASS_COMPACT_BAR" },
   { name: "tab dispersion", macro: "GLASS_TAB_DISPERSION", source: tabDispersion },
+  { name: "glass picker", macro: "GLASS_PICKER" },
 ];
 
 const VARIANT_SOURCES: readonly string[] = VARIANT_META.map(({ macro, source = glassFragment }) =>
@@ -213,6 +214,8 @@ const VARIANT_SOURCES: readonly string[] = VARIANT_META.map(({ macro, source = g
 
 /** Pick the smallest specialized shader variant that renders `set` identically to the full pass. */
 export function variantOf(set: ShapeSet): GlassVariant {
+  // Use the same pipeline on both sides of pointer-down, including the first drag.
+  if (set.shapes[0]?.nativeTrack) return GlassVariant.Picker;
   const count = set.shapes.length;
   const bodies = set.bodyEnd;
   const lenses = set.lensEnd - bodies;
@@ -549,6 +552,7 @@ export class GlassPass {
     const started = this.pending[variant];
     if (
       variant !== GlassVariant.TabDispersion &&
+      variant !== GlassVariant.Picker &&
       general &&
       this.parallel &&
       (!started || !linkDone(this.gl, started, this.completion))
@@ -767,7 +771,6 @@ export class GlassPass {
       bound.labels = labels;
     }
     const bar = set.shapes[0];
-    gl.uniform1i(u.uNativeTrack, bar?.nativeTrack && !d.labels ? 1 : 0);
     const accent = d.labels && bar?.selectionColor;
     const labeled = accent ? 2 : d.labels ? 1 : bar?.selectionColor ? -1 : 0;
     if (accent) gl.uniform4f(u.uSelectionColor, accent[0], accent[1], accent[2], accent[3]);

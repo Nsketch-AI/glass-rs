@@ -118,7 +118,7 @@ var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-p
 }
 [data-lg-segmented][data-lg-ios=light]{color:black;--lg-segment-selected-color:#000}
 [data-lg-ios] [data-lg-segment]{padding-block:1px 0}
-[data-lg-ios] [data-lg-segment][data-selected]{font-weight:600;letter-spacing:.04px}
+[data-lg-ios] [data-lg-segment][data-selected]{font-weight:550;letter-spacing:.04px}
 /* Let the browser composite moving media in the flat center. The canvas
    carries the refracted rim, lifted lens, pill, and shadows above it. */
 [data-lg-segmented][data-lg-backdrop]{
@@ -593,7 +593,7 @@ function k(e, t, n) {
 	};
 }
 function A(e, t, n, r) {
-	let i = typeof n == "number" && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : n === "clear" ? 0 : n === "tinted" ? 1 : .5, a = e ? O(i, 103, 129, 169) : 52, o = e ? 234 : O(i, 167, 167, 109), s = e ? O(i, 170, 184, 203) : O(i, 129, 129, 90), c = 1 - (o - a) / 255, l = a / c, u = (s - a) / 128 / (1 - c), d = O(i, 5, 10, 16), f = e ? 1.9 : 1.38;
+	let i = typeof n == "number" && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : n === "clear" ? 0 : n === "tinted" ? 1 : .5, a = e ? O(i, 103, 133, 169) : 52, o = e ? 234 : O(i, 167, 167, 109), s = e ? O(i, 170, 191, 203) : O(i, 129, 129, 90), c = 1 - (o - a) / 255, l = a / c, u = (s - a) / 128 / (1 - c), d = O(i, 5, 10, 16), f = e ? 1.48 : 1.33;
 	return {
 		"--lg-track-tint": r ? `color-mix(in srgb, ${r} ${e ? 90 : 66}%, transparent)` : "transparent",
 		"--lg-track-fill": t ? `rgba(${l},${l},${l + (e ? 1 : 3) / c},${c})` : "rgba(120,120,128,.24)",

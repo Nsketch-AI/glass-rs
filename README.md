@@ -22,6 +22,8 @@ The comparison presets are included in this checkout. The older v0.2.1 release b
 ```
 
 - Select `ios-light` or `ios-dark` for the measured profiles. Omit the preset for Moerat.
+- On the regular iOS segmented control, the browser composites the track while the WebGL worker draws the refracting rim and moving lens. Non-scrolling labels are part of the lens image. Set `labelsInGlass={false}` to keep the labels in the DOM, the default for scrolling iOS categories.
+- [Mirror a native drag in the iOS reference app](NativeReference/README.md#compare-drag-frames) and measure its recorded frames over a playing video.
 - Set `tintAmount` between 0 and 1 for regular glass. The names `clear`, `default`, and `tinted` correspond to 0, 0.5 and 1.
 - Set `material="clear"` for the separate sharp, refracting material. Its opacity is independent of the regular glass slider.
 - Set a control's `tint` to a CSS color with alpha, such as `#0a84ff40`, to apply a color tint.

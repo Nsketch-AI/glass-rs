@@ -127,7 +127,7 @@ const css = `
 }
 [data-lg-segmented][data-lg-ios=light]{color:black;--lg-segment-selected-color:#000}
 [data-lg-ios] [data-lg-segment]{padding-block:1px 0}
-[data-lg-ios] [data-lg-segment][data-selected]{font-weight:600;letter-spacing:.04px}
+[data-lg-ios] [data-lg-segment][data-selected]{font-weight:550;letter-spacing:.04px}
 /* Let the browser composite moving media in the flat center. The canvas
    carries the refracted rim, lifted lens, pill, and shadows above it. */
 [data-lg-segmented][data-lg-backdrop]{

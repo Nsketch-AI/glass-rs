@@ -25,6 +25,24 @@ open NativeReference/GlassReference.xcodeproj
 
 The preview uses an offline simulated page with local blob URLs. No remote content is fetched. Rebuild after changing the SDK. The packaged copy of the native app can be built on its own. Updating its embedded preview requires the SDK checkout.
 
+## Compare drag frames
+
+Choose **Mirror Apple drags** in the title menu. Drag the Apple picker in the top panel. A passive touch observer forwards that path to the bottom panel as pointer events. A separate drag on the bottom panel still exercises WebKit's real touch input. Mirroring includes the Swift-to-JavaScript bridge and skips the browser's native touch pad. It cannot measure hardware touch latency.
+
+If using AXe, run `axe describe-ui --udid <simulator-udid>` after launch and let the accessibility inspection finish before starting the recording. In our simulator the initial accessibility connection sometimes coincided with a stalled WebKit panel. Record a separate cold run to check for stalls.
+
+For a repeatable comparison, run `node NativeReference/prepare.mjs --continuous` before building the app. This optional mode requires ffmpeg. It joins six passes of the demo without re-encoding, avoiding independent loop seeks during the capture. With the default portrait 1320 × 2868 iPhone 17 Pro Max layout, run the commands below. Repeat with `-theme light` and a new filename.
+
+```sh
+xcrun simctl launch --terminate-running-process booted ai.nsketch.GlassReference -kind Segmented -theme dark -bg video -still NO -paired YES -trace YES
+xcrun simctl io booted recordVideo --codec=h264 dark.mp4
+# Drag Week to Month, then quickly to Day, then past Month. Pause between drags.
+# Stop recording with Ctrl+C.
+node NativeReference/frames.mjs dark.mp4
+```
+
+The two magenta markers indicate native input and the mirrored input displayed by WebKit. The script decodes every recorded frame, preserves its presentation timestamp in CSV, and exports a JSON summary and a sheet of 19 paired samples. It uses the top marker to identify three drags and the next 300 ms after each release. The RGB error covers a 280 pt wide strip centered on the track, sampled at two pixels per point. The rim band is 12–24 pt from the centerline and includes the moving lens. Background error is measured above and below that strip. The summary reports both raw error and results for frames with an adjacent background error of at most 5 levels out of 255. Inspect the full recording for stalls and drift. A missing WebKit marker is reported as null. Turn off both launch flags for normal use.
+
 ## Reproduce a measurement
 
 Use the iPhone 17 Pro Max simulator at default text size in portrait. The calibrated layout uses 1320 × 2868 screenshots. Launch arguments select a repeatable sample. These commands assume only the target simulator is booted.

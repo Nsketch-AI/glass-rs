@@ -335,12 +335,12 @@ export function App() {
     color: "",
     Demo: SegmentedDemo,
     code: (v) => {
-      const { labels, selected, label, scrollable, style } = segments(v.layout);
+      const { labels, selected, label, scrollable, style } = segments(v.layout, v.reference);
       const extra = propsLine([
         v.material === "clear" && 'material="clear"',
         v.floating === "on" && "floating",
         scrollable && "scrollable",
-        style && 'style={{ width: "min(408px, 100%)" }}',
+        style && `style={{ width: "${style.width}" }}`,
         tintProp(v),
       ]);
       return `<GlassSegmented kind="radio" defaultValue="${selected}"${extra} aria-label="${label}">

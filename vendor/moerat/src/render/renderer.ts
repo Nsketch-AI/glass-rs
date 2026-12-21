@@ -264,6 +264,7 @@ export class Renderer {
   private scrollVersion = 0;
   private lastOffsets: Float32Array = new Float32Array(0);
   private frameIndex = 0;
+  private onlyPickers = false;
   private compactedAt = -Infinity;
   /** The GL canvas size each of the last frames needed, a ring of SHRINK_AFTER_FRAMES. */
   private readonly recentWidths = new Float64Array(SHRINK_AFTER_FRAMES);
@@ -329,6 +330,9 @@ export class Renderer {
     const glass = this.gpu?.glass;
     if (!glass || this.gl.isContextLost()) return false;
     if (glass.settle()) return true;
+    // A picker has one program for all gesture phases. Linking unrelated
+    // variants can block WebKit's worker during the first press.
+    if (this.onlyPickers) return false;
     if (!glass.warmNext(warmOrder(motion))) return false;
     return true;
   }
@@ -523,6 +527,7 @@ export class Renderer {
       plans.push(plan);
       planned.add(surface.id);
     }
+    this.onlyPickers = plans.length > 0 && plans.every(p => p.set.shapes[0]?.nativeTrack);
     for (const [id, slot] of this.slots) if (!planned.has(id)) forget(slot);
     plans.sort((a, b) => a.surface.rank - b.surface.rank || a.surface.id - b.surface.id);
     for (const plan of plans) {
@@ -1553,7 +1558,10 @@ function finishGpu(gl: GL, starting: Starting): Gpu {
 function planSurface(surface: SurfaceFrame, facts: Facts, view: Box, dpr: number): Plan {
   const scale = surfaceScale(surface);
   const read = intersect(toScreen(surface, scale, facts.shapes.read), view);
-  const { sigma, gamma, frostReach } = facts.material;
+  const { gamma, frostReach } = facts.material;
+  // The browser supplies the filtered face. The picker shader samples
+  // sharp video only, so a second blur and its padded reads are redundant.
+  const sigma = facts.shapes.set.shapes[0]?.nativeTrack ? 0 : facts.material.sigma;
   // Frost reaches 2.5 sigma and a cell past what glass reads (see frost.ts).
   const paint = sigma > 0 ? intersect(expand(read, frostReach), view) : read;
   const [top, right, bottom, left] = surface.bleed;

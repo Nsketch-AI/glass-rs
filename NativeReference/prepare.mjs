@@ -6,6 +6,7 @@ import {
   readdirSync,
   existsSync,
 } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { build } from "vite";
 import { fileURLToPath } from "node:url";
 process.chdir(fileURLToPath(new URL(".", import.meta.url)));
@@ -18,12 +19,29 @@ const assets = {};
 for (const file of readdirSync(media).filter((x) =>
   /^photo-.+\.webp$|^clip\.mp4$/.test(x),
 )) {
-  copyFileSync(media + file, resources + file);
+  // For a timed pass, play the exact same encoded frames continuously
+  // through all three drags. Avoid two independent seeks every five seconds.
+  if (file === "clip.mp4" && process.argv.includes("--continuous")) {
+    execFileSync("ffmpeg", [
+      "-v",
+      "error",
+      "-y",
+      "-stream_loop",
+      "5",
+      "-i",
+      media + file,
+      "-c",
+      "copy",
+      "-movflags",
+      "+faststart",
+      resources + file,
+    ]);
+  } else copyFileSync(media + file, resources + file);
   assets[file] =
     "data:" +
     (file.endsWith("mp4") ? "video/mp4" : "image/webp") +
     ";base64," +
-    readFileSync(media + file).toString("base64");
+    readFileSync(resources + file).toString("base64");
 }
 // The offline preview creates same-origin Blob URLs for worker capture.
 const html = read("preview/dist/index.html").replace(

@@ -22,6 +22,7 @@ func resource(_ name: String) -> URL {
 struct SDKPanel: UIViewRepresentable {
   @Binding var sample: Sample
   @Binding var status: String
+  let probe: TouchProbe
 
   final class Bridge: NSObject, WKScriptMessageHandler {
     var parent: SDKPanel
@@ -66,6 +67,7 @@ struct SDKPanel: UIViewRepresentable {
     config.mediaTypesRequiringUserActionForPlayback = []
     config.userContentController.add(context.coordinator, name: "comparison")
     let web = WKWebView(frame: .zero, configuration: config)
+    probe.browser = web
     web.scrollView.contentInsetAdjustmentBehavior = .never
     web.scrollView.isScrollEnabled = false
     web.isOpaque = false
@@ -105,14 +107,14 @@ struct Clip: UIViewRepresentable {
         forName: Clip.clock, object: nil, queue: .main
       ) { [weak self] note in
         guard let self, let time = note.object as? Double else { return }
-        if self.running == false || abs(self.player.currentTime().seconds - time) > 0.1 {
+        if self.running == false || abs(self.player.currentTime().seconds - time) > 0.070 {
           self.player.seek(
             to: CMTime(seconds: time, preferredTimescale: 600),
             toleranceBefore: .zero, toleranceAfter: .zero)
         }
       }
       endObserver = NotificationCenter.default.addObserver(
-        forName: .AVPlayerItemDidPlayToEndTime,
+        forName: AVPlayerItem.didPlayToEndTimeNotification,
         object: player.currentItem, queue: .main
       ) { [weak self] _ in
         guard let self, running == true else { return }

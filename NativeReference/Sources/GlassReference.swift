@@ -6,6 +6,8 @@ import SwiftUI
 
 struct Comparison: View {
   @State private var sample = Sample()
+  @State private var probe = TouchProbe()
+  @State private var paired = UserDefaults.standard.bool(forKey: "paired")
   @State private var status = "Loading"
   private let choices = [
     "Segmented", "Inline", "Feed", "Buttons", "Surface", "Clear", "Switch", "Slider",
@@ -86,6 +88,7 @@ struct Comparison: View {
       VStack(spacing: 10) {
         HStack {
           Menu {
+            Toggle("Mirror Apple drags", isOn: $paired)
             Picker("Component", selection: $sample.kind) {
               ForEach(choices, id: \.self) { Text($0).tag($0) }
             }
@@ -130,10 +133,15 @@ struct Comparison: View {
         Color.clear.frame(width: width, height: height)
           .background { backdrop(sample.bg) }
           .overlay { control }
+          .overlay {
+            if paired && ["Segmented", "Feed", "Inline"].contains(sample.kind) {
+              DragOverlay(probe: probe).allowsHitTesting(false)
+            }
+          }
           .clipShape(.rect(cornerRadius: 20))
         Spacer(minLength: 0)
         caption("Nsketch Glass", status)
-        SDKPanel(sample: $sample, status: $status)
+        SDKPanel(sample: $sample, status: $status, probe: probe)
           .frame(width: width, height: height)
           .clipShape(.rect(cornerRadius: 20))
         Spacer(minLength: 0)

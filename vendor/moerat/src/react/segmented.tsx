@@ -69,7 +69,7 @@ export interface GlassSegmentedProps extends Omit<
   segmentRadius?: RadiusSpec;
   /**
    * Draw labels in the glass instead of using native text and icons, so the lifted lens
-   * magnifies and bends them at its rim. Default: true.
+   * magnifies and bends them at its rim. Defaults off for scrolling iOS strips.
    */
   labelsInGlass?: boolean;
   bleed?: number;
@@ -133,9 +133,9 @@ export function GlassSegmented({
   const ios = (preset === "ios-dark" || preset === "ios-light") && !tabBar;
   const light = (appearance ?? (preset === "ios-light" ? "light" : "dark")) === "light";
   const strip = useRef<HTMLDivElement>(null);
-  // Normal DOM text stays present during rapid scrolls and worker/canvas handoffs.
-  const labelsInGlass = drawLabels ?? !ios;
-  const nativeTrack = ios && !labelsInGlass && (material ?? scene?.material) === "regular" &&
+  // Scrolled labels can move outside the cached texture. Keep those in the DOM.
+  const labelsInGlass = drawLabels ?? !(ios && scrollable);
+  const nativeTrack = ios && (material ?? scene?.material) === "regular" &&
     typeof CSS !== "undefined" && (!tint || CSS.supports("color", "color-mix(in srgb, red, blue)")) && (CSS.supports("backdrop-filter", "blur(1px)") ||
       CSS.supports("-webkit-backdrop-filter", "blur(1px)"));
   const engine = useGlassEngine();
@@ -167,7 +167,8 @@ export function GlassSegmented({
   });
   const mergedRef = useMergedRef<HTMLDivElement>(surfaceRef, ref);
   const selectionColor = useRef<Rgba | undefined>(undefined);
-  const profileRef = useRef(floating);
+  const profile = ios ? "ios" : floating ? "tabBar" : "segmented";
+  const profileRef = useRef(profile);
   const machineRef = useRef<LensMachine | null>(null);
   const layoutRef = useRef<{ layout: LensLayout; values: string[] } | null>(null);
   /** Each segment's resting pill, as the lens has them. */
@@ -188,10 +189,7 @@ export function GlassSegmented({
       const machine = machineRef.current;
       const layout = layoutRef.current?.layout;
       if (!machine || !layout || !engine) return { shapes: [], moving: false };
-      const motion = machine.advance(dt, now);
-      // The floating profile supplies the spring and squash of the lifted
-      // lens. A press must not stretch or brighten the entire background.
-      const frame = ios ? { ...motion, bar: layout.bar, barLight: 0 } : motion;
+      const frame = machine.advance(dt, now);
       const shapes = engine.lensShapes(frame, {
         bar: radius,
         segment: segmentRadius ?? null,
@@ -247,11 +245,11 @@ export function GlassSegmented({
         }
       : measured.layout;
     slots.current = layout.segments;
-    if (!machineRef.current || profileRef.current !== floating) {
-      profileRef.current = floating;
+    if (!machineRef.current || profileRef.current !== profile) {
+      profileRef.current = profile;
       machineRef.current = engine.createLensMachine(layout, index, {
         reducedMotion: prefersReducedMotion,
-        profile: floating ? "tabBar" : "segmented",
+        profile,
       });
     } else {
       machineRef.current.layout(layout);
@@ -259,12 +257,12 @@ export function GlassSegmented({
         // The tabs a folding bar brings back are in new places: the pill starts on its own.
         machineRef.current.select(index, !fold?.current);
     }
-    const room = engine.lensRoom(layout, floating ? "tabBar" : "segmented");
+    const room = engine.lensRoom(layout, profile);
     setLensHeight(room.lensHeight);
     setOverhang(room.overhang);
     wake();
     return machineRef.current;
-  }, [bar, measure, wake, engine, floating, fold, tabBar]);
+  }, [bar, measure, wake, engine, profile, fold, tabBar]);
 
   // Layout: on mount, on resize of the bar or any segment, and when segments come and go.
   useIsomorphicLayoutEffect(() => {

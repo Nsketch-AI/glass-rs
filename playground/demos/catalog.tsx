@@ -257,7 +257,7 @@ export function SliderDemo({ values }: DemoProps) {
 }
 
 export function SegmentedDemo({ values }: DemoProps) {
-  const { labels, selected, label, scrollable, style } = segments(values.layout);
+  const { labels, selected, label, scrollable, style } = segments(values.layout, values.reference);
   return (
     <GlassSegmented
       key={label}

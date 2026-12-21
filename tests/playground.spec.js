@@ -9,7 +9,7 @@ test("iOS track stays fixed while the lens moves, including after a horizontal s
   const control = page.locator("[data-lg-segmented]");
   const btn = (name) => page.getByRole("button", { name, exact: true });
   await expect(control).toHaveAttribute("data-lg-entered", "");
-  await expect(control).toHaveAttribute("data-lg-native-labels", "true");
+  await expect(control).toHaveAttribute("data-lg-labels", "");
   await expect(control).toHaveAttribute("data-lg-backdrop", "true");
   const { x, y, width, height } = await control.boundingBox();
   expect(height).toBe(32);
@@ -17,10 +17,7 @@ test("iOS track stays fixed while the lens moves, including after a horizontal s
   await page.mouse.down();
   await page.mouse.move(x + width * 0.9, y + 20, { steps: 15 });
   expect(await control.boundingBox()).toEqual({ x, y, width, height });
-  await expect(page.getByRole("radio", { name: "Day" })).toHaveCSS(
-    "color",
-    "rgb(255, 255, 255)",
-  );
+  await expect(control).toHaveCSS("--lg-segment-selected-color", "#fff");
   await page.mouse.up();
   await expect(page.getByRole("radio", { name: "Month" })).toBeChecked();
   await btn("Categories").click();
@@ -29,6 +26,8 @@ test("iOS track stays fixed while the lens moves, including after a horizontal s
   await expect(last).toBeChecked();
   await expect(last).toBeInViewport({ ratio: 0.95 });
   await expect(control).not.toHaveAttribute("data-lg-labels", "");
+  await expect(control).toHaveAttribute("data-lg-native-labels", "true");
+  await expect(last).toHaveCSS("color", "rgb(255, 255, 255)");
   await btn("Moerat").click();
   await expect(control).not.toHaveAttribute("data-lg-backdrop", "true");
   await btn("iOS dark").click();
@@ -36,6 +35,26 @@ test("iOS track stays fixed while the lens moves, including after a horizontal s
   await expect(page.locator("pre")).toContainText('preset="ios-dark"');
   await expect(page.locator("pre")).toContainText("scrollable");
   expect(errors).toEqual([]);
+});
+
+test("reference links open the 240 pt picker over a playing clip in each mode", async ({
+  page,
+}) => {
+  for (const theme of ["dark", "light"]) {
+    await page.goto("/liquid-glass/segmented?compare=1&style=" + theme);
+    const bar = page.getByRole("radiogroup", { name: "Period" });
+    await expect(bar).toHaveAttribute("data-lg-ios", theme);
+    await expect(bar).toHaveAttribute("data-lg-entered", "");
+    await expect(bar).toHaveCSS("width", "240px");
+    await expect(bar).toHaveCSS("height", "32px");
+    await expect(page.getByRole("radio", { name: "Week" })).toBeChecked();
+    const video = page.locator("video").first();
+    await expect
+      .poll(() => video.evaluate((v) => v.currentTime))
+      .toBeGreaterThan(0.12);
+    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await expect(page.locator("pre")).toContainText("min(240px, 100%)");
+  }
 });
 
 test("catalog opens all components and their code", async ({ page }) => {
@@ -115,10 +134,8 @@ test("iOS light, glass tint and color tint are independent and exportable", asyn
   const bar = page.locator("[data-lg-segmented]");
   await expect(bar).toHaveAttribute("data-lg-entered", "");
   await expect(bar).toHaveAttribute("data-lg-ios", "light");
-  await expect(page.getByRole("radio", { name: "Week" })).toHaveCSS(
-    "color",
-    "rgb(0, 0, 0)",
-  );
+  await expect(bar).toHaveCSS("--lg-segment-selected-color", "#000");
+  await expect(bar).toHaveAttribute("data-lg-labels", "");
   const slider = page.getByRole("slider", { name: "Glass tint" });
   await expect(slider).toHaveValue("100");
   const track = () =>
