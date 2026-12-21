@@ -11,7 +11,7 @@ const clips = [
   "honeybee",
 ];
 
-export function ClipGrid({ onError }: { onError: () => void }) {
+export function ClipGrid({ onError, fixture }: { onError: () => void; fixture?: string }) {
   return (
     <div
       className="clip-grid"
@@ -28,7 +28,7 @@ export function ClipGrid({ onError }: { onError: () => void }) {
           muted
           aria-hidden="true"
           onError={onError}
-          src={"/clips/" + name + ".mp4"}
+          src={fixture ?? "/clips/" + name + ".mp4"}
         />
       ))}
     </div>

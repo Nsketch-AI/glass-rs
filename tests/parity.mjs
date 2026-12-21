@@ -181,6 +181,28 @@ test("interrupting the iOS picker release preserves the current fill and respect
   assert.equal(still.lift, 0);
 });
 
+test("iOS track markup is stable before hydration on a dark device", () => {
+  const render = () => renderToString(createElement(
+    GlassScene, { preset: "ios-auto" },
+    createElement(GlassSegmented, {
+      material: "regular", floating: true, track: "glass",
+      items: [{ label: "A", value: "a" }, { label: "B", value: "b" }],
+    }),
+  ));
+  const server = render();
+  const { CSS, matchMedia } = globalThis;
+  try {
+    globalThis.CSS = { supports: () => true };
+    globalThis.matchMedia = () => ({ matches: true });
+    assert.equal(render(), server);
+  } finally {
+    if (CSS === undefined) delete globalThis.CSS;
+    else globalThis.CSS = CSS;
+    if (matchMedia === undefined) delete globalThis.matchMedia;
+    else globalThis.matchMedia = matchMedia;
+  }
+});
+
 test("package renders a video and radio group on the server", () => {
   const html = renderToString(
     createElement(

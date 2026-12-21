@@ -13,6 +13,7 @@ import { trackStyle } from "../core/ios";
 import type { LensLayout, LensMachine } from "../motion/lens";
 import type { BarFold } from "./tabbar-fold";
 import {
+  GroupContext,
   SurfaceContext,
   SceneContext,
   capturePointer,
@@ -159,8 +160,12 @@ export function GlassSegmented({
   const strip = useRef<HTMLDivElement>(null);
   // Scrolled labels can move outside the cached texture. Keep those in the DOM.
   const labelsInGlass = drawLabels ?? !(ios && scrollable);
-  const nativeTrack = ios && (material ?? scene?.material) === "regular" &&
-    typeof CSS !== "undefined" && (!tint || CSS.supports("color", "color-mix(in srgb, red, blue)")) && (CSS.supports("backdrop-filter", "blur(1px)") ||
+  const group = useContext(GroupContext);
+  const regular = (material ?? parentScene?.material) === "regular";
+  // One standalone rail can use a CSS backdrop. Groups need the shared
+  // renderer. Wait until mount so the first render matches the server.
+  const nativeTrack = ios && regular && !group && !!parentScene?.root &&
+    typeof globalThis.CSS?.supports === "function" && (!tint || CSS.supports("color", "color-mix(in srgb, red, blue)")) && (CSS.supports("backdrop-filter", "blur(1px)") ||
       CSS.supports("-webkit-backdrop-filter", "blur(1px)"));
   const engine = useGlassEngine();
   const [value, setValue] = useControllable<string | null>(valueProp, defaultValue, (next) => {
@@ -169,7 +174,7 @@ export function GlassSegmented({
   const [lensHeight, setLensHeight] = useState(0);
   const [overhang, setOverhang] = useState(0);
   // A regular tab bar has a panel's shadow, but follows nearby controls as the page scrolls.
-  const floatingControl = floating && (material ?? scene?.material) === "regular";
+  const floatingControl = floating && regular;
   const {
     ref: surfaceRef,
     surface,

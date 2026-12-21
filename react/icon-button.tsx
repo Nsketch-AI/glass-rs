@@ -25,8 +25,9 @@ export function GlassIconButton({
     scene.appearance === "dark" && !scene.adaptive &&
     (props.material ?? scene.material) === "regular" &&
     // Keep the server and first client render identical until the scene mounts.
-    (!scene.root || CSS.supports("backdrop-filter", "blur(1px)") ||
-      CSS.supports("-webkit-backdrop-filter", "blur(1px)"));
+    (!scene.root || (typeof globalThis.CSS?.supports === "function" &&
+      (CSS.supports("backdrop-filter", "blur(1px)") ||
+        CSS.supports("-webkit-backdrop-filter", "blur(1px)"))));
   return (
     <GlassSurface
       {...props}

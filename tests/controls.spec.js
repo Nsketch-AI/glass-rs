@@ -121,10 +121,24 @@ async function openFeed(page, { fallback = false } = {}) {
     url: new URL("/@fs/" + resolve("tests/feed.jsx"), route.request().url()).href,
   }));
   await page.goto("/");
-  await expect(page.locator("[data-lg-segmented]")).toHaveAttribute(
+  await expect(page.getByRole("radiogroup", { name: "Feed" })).toHaveAttribute(
     fallback ? "data-lg-fallback" : "data-lg-entered", "",
   );
 }
+
+test("only standalone regular segments use a separate backdrop", async ({ page }) => {
+  await openFeed(page);
+  const feed = page.getByRole("radiogroup", { name: "Feed" });
+  const grouped = page.getByRole("radiogroup", { name: "Grouped picker" });
+  const toggle = page.getByRole("button", { name: "Change material" });
+  await expect(feed).toHaveAttribute("data-lg-backdrop", "true");
+  await expect(grouped).not.toHaveAttribute("data-lg-backdrop");
+  await toggle.click();
+  await expect(feed).not.toHaveAttribute("data-lg-backdrop");
+  await toggle.click();
+  await expect(feed).toHaveAttribute("data-lg-backdrop", "true");
+  await expect(grouped).not.toHaveAttribute("data-lg-backdrop");
+});
 
 test("a local tint updates, accepts zero and returns to the scene without retinting siblings", async ({ page }) => {
   await page.addInitScript(() => {

@@ -188,7 +188,7 @@ export function GlassScene({
   const fallbackAppearance: Appearance | null = scene
     ? null
     : appearance === "auto"
-      ? typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches
+      ? root && typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches
         ? "dark"
         : "light"
       : appearance;

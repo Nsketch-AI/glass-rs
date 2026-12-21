@@ -148,6 +148,8 @@ npm run build:playground
 npm run test:playground
 ```
 
+When the optional demo videos are missing, `npm run test:playground` uses the checked-in two-color WebM clip for the single video and grid tests. The production build excludes that fixture.
+
 The demo imports the built SDK. Rebuild after changing the source. The offline file is written to `example/dist/glass.html`. The motion test compares the Rust and JavaScript lens traces at both 60 and 120 Hz. The browser tests sample the glass canvas after seeking through a two-color video using both video upload paths.
 
 ## Credits

@@ -17,6 +17,9 @@ import "./demos/styles.css";
 
 declare const __HAS_CLIP__: boolean;
 declare const __HAS_GRID__: boolean;
+const testClip = import.meta.env.MODE === "test" ? "/colors.webm" : "";
+const defaultClip = __HAS_CLIP__ ? "/clip.mp4" : testClip;
+const hasGrid = __HAS_GRID__ || !!testClip;
 const query = new URLSearchParams(location.search);
 const test = query.get("feed");
 const compare = query.get("compare") === "1";
@@ -191,7 +194,7 @@ function App() {
     if (url.href !== location.href)
       history.replaceState(history.state, "", url);
   }, [selection, systemClear, automatic, preset]);
-  const [grid, setGrid] = useState(__HAS_GRID__ && test === "grid");
+  const [grid, setGrid] = useState(hasGrid && test === "grid");
   const [amount, setAmount] = useState(() => {
     const value = query.get("tint");
     if (value === "clear") return 0;
@@ -206,14 +209,14 @@ function App() {
       ? "light"
       : query.get("bg") === "dark"
         ? "dark"
-        : !query.has("photo") && (test || compare) && __HAS_CLIP__
+        : !query.has("photo") && (test || compare) && defaultClip
           ? "video"
           : "photo",
   );
   const [photo, setPhoto] = useState(
     () => PHOTOS.find((p) => p.id === query.get("photo")) ?? PHOTOS.at(-1)!,
   );
-  const [clip, setClip] = useState(__HAS_CLIP__ ? "/clip.mp4" : "");
+  const [clip, setClip] = useState(defaultClip);
   const [paused, setPaused] = useState(false);
   const [error, setError] = useState("");
   const [meter, setMeter] = useState(query.has("stats"));
@@ -265,7 +268,7 @@ function App() {
           : bg === "light"
             ? "light"
             : "dark";
-  const canShowGrid = videoMode && __HAS_GRID__ &&
+  const canShowGrid = videoMode && hasGrid &&
     (entry.id === "segmented" || entry.id === "button");
   const showingGrid = canShowGrid && grid;
   useEffect(() => {
@@ -528,6 +531,7 @@ function App() {
           >
             {showingGrid && (
               <ClipGrid
+                fixture={__HAS_GRID__ ? undefined : testClip}
                 onError={() => setError("A sample video could not load.")}
               />
             )}

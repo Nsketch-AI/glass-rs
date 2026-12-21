@@ -40,7 +40,7 @@
     "build:reference": "node NativeReference/prepare.mjs && cd NativeReference && xcodegen generate",
     "playground": "vite playground",
     "build:playground": "tsc -p playground && vite build playground",
-    "test:playground": "npm run build:playground && playwright test -c playwright.playground.config.mjs"
+    "test:playground": "npm run build:playground -- --mode test && playwright test -c playwright.playground.config.mjs"
   },
   "peerDependencies": {
     "react": ">=19",
