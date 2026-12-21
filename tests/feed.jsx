@@ -24,7 +24,10 @@ function Feed() {
       <GlassSegmented floating track="glass" labelsInGlass={false} aria-label="Feed"
         items={["One", "Two"].map(value => ({ value, label: value }))}
         value={selected} onValueChange={select} />
-      <button onClick={() => setMaterial(material === "regular" ? "clear" : "regular")}>Change material</button>
+      <button type="button" style={{ position: "relative" }}
+        onClick={() => setMaterial(material === "regular" ? "clear" : "regular")}>
+        Change material
+      </button>
       <GlassGroup>
         <GlassSegmented aria-label="Grouped picker" track="glass" floating
           items={[{ value: "a", label: "A" }, { value: "b", label: "B" }]} />

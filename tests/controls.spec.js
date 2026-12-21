@@ -174,8 +174,9 @@ test("rapid controlled selection reversals keep the same video playing and label
     for (const name of ["pause", "loadstart", "emptied"])
       v.addEventListener(name, () => window.interruptions.push(name));
   });
-  const label = name => page.getByRole("radio", { name });
-  const metrics = () => page.locator("[data-lg-segment]").evaluateAll(nodes =>
+  const feed = page.getByRole("radiogroup", { name: "Feed" });
+  const label = name => feed.getByRole("radio", { name });
+  const metrics = () => feed.getByRole("radio").evaluateAll(nodes =>
     nodes.map(node => {
       const text = document.createRange();
       text.selectNodeContents(node);
