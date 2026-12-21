@@ -7,4 +7,4 @@ export declare function iosFace(dark: boolean, t: number, shortSide: number): {
     frost: number;
     saturation: number;
 };
-export declare function trackStyle(light: boolean, floating: boolean, value?: TintAmount, tint?: string | null): CSSProperties;
+export declare function trackStyle(light: boolean, floating: boolean, value?: TintAmount, tint?: string | null, track?: "picker" | "glass"): CSSProperties;

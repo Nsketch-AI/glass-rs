@@ -44,7 +44,15 @@ window.addEventListener("unhandledrejection", (e) =>
 const labels = ["Day", "Week", "Month"];
 const feed = ["Keshin", "Agent"];
 const items = (names) => names.map((label) => ({ label, value: label }));
-function Example({ kind, selection, progress, enabled, color, strong }) {
+function Example({
+  kind,
+  selection,
+  progress,
+  enabled,
+  color,
+  strong,
+  buttonGlass,
+}) {
   const rgb = {
     Blue: "#0a84ff",
     Pink: "#ff375f",
@@ -123,6 +131,7 @@ function Example({ kind, selection, progress, enabled, color, strong }) {
     <GlassSegmented
       tint={kind === "Inline" ? undefined : tint}
       floating={kind !== "Inline"}
+      track={buttonGlass ? "glass" : "picker"}
       aria-label="Period"
       items={items(names)}
       value={names[selection]}

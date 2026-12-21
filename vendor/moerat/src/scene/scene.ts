@@ -47,6 +47,7 @@ import { frostReach, frostSigma, readBounds } from "../render/read-bounds";
 import { createDragPad } from "./ios/drag-pad";
 import type { DragPad, DragPadHandlers } from "./ios/drag-pad";
 import { initialLensRoom, lensCanvasRoom } from "./lens-room";
+import { fitSegmentDensity, segmentDensity } from "./segment-density";
 import { createPacer } from "./pacer";
 import { rankSurfaces, transformOnlyChange } from "./stacking";
 import { freshClass, injectStyles } from "./styles";
@@ -733,6 +734,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   /** The viewport as of the last frame, for the cheap off-screen test in `measure`. */
   let lastViewportWidth = window.innerWidth;
   let lastViewportHeight = window.innerHeight;
+  let lastSegmentDpr = segmentDensity(window.devicePixelRatio || 1, window.visualViewport?.scale ?? 1);
   let touching = false;
   let lastScrollAt = -Infinity;
   let lastScrollPollAt = -Infinity;
@@ -1688,6 +1690,16 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     for (const record of surfaces.values()) if (record.visible) adapt(record);
 
     restartCaptureIfBackdropChanged();
+    const device = window.devicePixelRatio || 1;
+    const segmentDpr = segmentDensity(device, window.visualViewport?.scale ?? 1);
+    if (segmentDpr !== lastSegmentDpr) {
+      lastSegmentDpr = segmentDpr;
+      // Refresh the original glyph runs too. Resizing the canvas alone just
+      // enlarges the cached low-resolution texture. Leave live media alone.
+      for (const record of surfaces.values())
+        if (record.options.labelsInGlass && record.element.hasAttribute("data-lg-segmented"))
+          capture.invalidate(record.element);
+    }
     // Nothing is written between the read pass and the flush: the capture may take the rects
     // measured above rather than read them again.
     rectsLive = true;
@@ -1721,7 +1733,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     const viewport = {
       width: window.innerWidth,
       height: window.innerHeight,
-      dpr: window.devicePixelRatio || 1,
+      dpr: device,
     };
     // A page laid out anew has no use for the canvases it kept.
     if (viewport.width !== lastViewportWidth)
@@ -1861,6 +1873,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         host,
         record.offset,
       );
+      if (segmentDpr !== device && element.hasAttribute("data-lg-segmented"))
+        update.rasterDpr = fitSegmentDensity(segmentDpr, device, geometry.width, geometry.height);
       const mirrored = record.style ? siblingStyles(record.style, record.size, record.bleed) : null;
       const last = record.placed;
       const sized =
@@ -1886,7 +1900,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           // A canvas already showing a frame keeps its box until the frame for the new box is
           // presented; a new or re-shown one takes it at once.
           if (placed && sized) {
-            const dpr = window.devicePixelRatio || 1;
+            const dpr = update.rasterDpr ?? device;
             const pending = (record.pendingGeometry ??= { boxes: [], polls: 0 });
             if (pending.boxes.length >= 12) pending.boxes.shift();
             pending.boxes.push({

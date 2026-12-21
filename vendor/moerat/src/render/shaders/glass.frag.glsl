@@ -1124,68 +1124,105 @@ vec4 pickerAt(vec2 p) {
 
   // The lifted lens bends both horizontal lips of the track into the
   // selector. The exposed strip follows the sharp video, even during a drag.
-  float shoulder = (1.0 - smoothstep(0.0, band + 0.001, -d)) * lift;
-  float bent = bar + band * (0.35 * lift - 0.18 * shoulder * abs(n.x));
+  float across = clamp(1.0 + d / (band + 0.001), 0.0, 1.0);
+  float shoulder = smoothstep(0.0, 1.0, across) * lift;
+  // Carry the rounded end of the track through the same ray as its lips.
+  // Limit the extra distance evaluation to the curved parts of the track.
+  float bent = bar + band * (0.36 * lift - 0.25 * shoulder * abs(n.x));
+  float cap = abs(p.x - uBox[0].x) - (uBox[0].z - uBox[0].w);
+  if (lift > 0.0 && cap > -band) {
+    vec2 ray = p - n * (band * 0.51 * shoulder);
+    // Fade the flat rail into the curved ray to avoid a seam at either end.
+    bent = mix(bent, shapeDistanceOnly(0, ray) + 0.36 * band * lift,
+               smoothstep(-band, 0.0, cap));
+  }
   float reveal = smoothstep(-1.2, 1.2, bent) * lift;
-  float hair = max(0.40, uPixel * 0.82);
+  float hair = max(0.30, uPixel * 0.78);
   float vertical = clamp(abs(p.y - uBox[0].y) / max(uBox[0].w, 1.0), 0.0, 1.0);
   if (reveal > 0.0) {
     vec2 at = image + n * (band * (0.8 - 1.38 * shoulder));
-    vec3 video = sharpAt(at);
-    // Tangential refraction is strongest near the four transitions from
-    // the flat spine to the rounded ends. Leave the straight spans neutral.
-    float corner = abs(n.x * n.y) * 2.0;
-    float split = shoulder * corner * band * 0.14;
-    if (split > 0.04) {
-      video.r = sharpAt(at + split * n).r;
-      video.b = sharpAt(at - split * n).b;
-    }
-    result = screenOver(result, video, reveal * (0.93 + 0.07 * shoulder));
+    result = screenOver(result, sharpAt(at), reveal * (0.84 + 0.16 * shoulder));
   }
-  float lip = 1.0 - smoothstep(0.0, 1.55 * hair, abs(bent + hair));
-  float outline = 1.0 - smoothstep(0.0, 1.65 * hair, abs(bent - 0.24 * hair));
+  // The rail has a narrow inner highlight and a dark exterior side wall.
+  float lip = coverage(bent) * (0.23 * (1.0 - smoothstep(0.0, 1.2, -bent))
+                              + 0.05 * (1.0 - smoothstep(0.0, 3.5, -bent)));
+  float outline = 1.0 - smoothstep(0.0, 1.68 * hair, abs(bent - 0.23));
   // Refract the live frame across the resting rim, never over the flat face.
   if (abs(bar + 0.8) < 1.2 && lift < 1.0) {
-    vec2 inward = shapeField(0, p).n * (2.4 + 3.0 * lip);
+    vec2 inward = shapeField(0, p).n * (2.4 + 10.0 * lip);
     float bend = (1.0 - smoothstep(0.0, 1.2, abs(bar + 0.8))) * (1.0 - lift);
     result = screenOver(result, sharpAt(p - inward), bend * 0.22);
   }
-  result = screenOver(result, vec3(0.0), outline * mix(0.51, 0.08, vertical));
-  result = screenOver(result, vec3(1.0), lip * vertical * mix(0.27, 0.19, uOptics.x));
+  result = screenOver(result, vec3(0.0), outline * mix(0.64, 0.028, vertical));
+  result = screenOver(result, vec3(1.0), lip * vertical * mix(1.2, 1.0, uOptics.x));
+
+  // Restrict the spectral catchlight to the intersection of the raised rim
+  // and the track. Sampling displaced red and blue video here causes a
+  // flare unrelated to the actual edge when a bright frame passes behind.
+  if (shoulder > 0.0 && abs(bent) < 2.0) {
+    float split = abs(n.x * n.y) * sqrt(shoulder);
+    float fringe = 1.0 - smoothstep(0.0, 1.88, abs(bent));
+    vec3 light = mix(vec3(0.95,0.59,0.12), vec3(0.10,0.43,0.94), smoothstep(-0.47,0.47,bent));
+    result = screenOver(result, light, split * fringe);
+  }
 
   if (uLabeled > 0 && bar < 0.0) {
     // The image pinches at each end of the capsule. Split the three
     // wavelengths at the lip only, keeping the center of each glyph sharp.
-    float turn = shoulder * abs(n.x);
-    vec2 at = mix(p, image, cover) - n * (turn * band * 0.52);
+    // Join the magnified ray back to the flat text over a finite-width
+    // bevel. A discontinuity here can swallow a whole letter. Keep the
+    // subpixel coverage crossfade separate from this optical path.
+    float turn = mix(across, smoothstep(0.0, 1.0, across), 0.55) * abs(n.x);
+    turn *= cover > 0.0 ? uShape[1].x : 0.0;
+    float bevel = smoothstep(0.66, 1.0, across) * abs(n.x);
+    vec2 at = cover > 0.0 ? mix(image - n * (turn * band * 0.69), p, bevel) : p;
     vec2 uv = at * uLabelMap.xy + uLabelMap.zw;
     vec4 label = textureLod(uLabels, uv, 0.0);
     if (turn > 0.001) {
-      vec2 offset = vec2(n.x * 0.39, n.y * 0.68 + 0.93) * turn * uLabelMap.xy;
+      vec2 offset = vec2(n.x * (0.49 + 0.43 * bevel), n.y * 0.65 + 1.10) * turn * uLabelMap.xy;
       vec4 red = textureLod(uLabels, uv - offset, 0.0);
       vec4 blue = textureLod(uLabels, uv + offset, 0.0);
       vec3 mask = vec3(red.a, label.a, blue.a);
       float opacity = max(mask.r, max(mask.g, mask.b));
       // Include a complementary fringe for black type on a light face.
-      vec3 rgb = vec3(red.r, label.g, blue.b) + (opacity - mask) * (1.0 - uOptics.x);
-      // Spread the refracted stroke over the footprint of the ray.
+      vec3 rgb = vec3(red.r, label.g, blue.b);
       vec4 diffuse = (red + label + blue) / 3.0;
-      label = mix(diffuse, vec4(rgb, opacity), 0.53) * (1.0 - 0.34 * turn);
+      if (uLabeled == 2) {
+        // Recolor the three wavelengths before blending so the selected
+        // blue label keeps its ink as it crosses the moving rim.
+        float weight = selected * uSelectionColor.a;
+        rgb = mix(rgb, uSelectionColor.rgb * mask, weight);
+        diffuse.rgb = mix(diffuse.rgb, uSelectionColor.rgb * diffuse.a, weight);
+      }
+      rgb += (opacity - mask) * (1.0 - uOptics.x);
+      // Spread the refracted stroke over the footprint of the ray.
+      label = mix(diffuse, vec4(rgb, opacity), 0.56) * (1.0 - 0.20 * turn);
     } else if (uLabeled == 2) {
       label.rgb = mix(label.rgb, uSelectionColor.rgb * label.a, selected * uSelectionColor.a);
     }
+    if (cover > 0.0 && cover < 1.0) {
+      vec4 unwarped = textureLod(uLabels, p * uLabelMap.xy + uLabelMap.zw, 0.0);
+      label = mix(unwarped, label, cover);
+    }
+    if (uPillEnd > uLensEnd && uOptics.x > 0.5)
+      label.rgb *= 1.0 - selected * uShapeLight[uPillEnd - 1];
     result = label + result * (1.0 - label.a);
   }
   if (uLensEnd == 2) {
     // A dark outer contour on the curved ends and a thin reflected line
     // along the horizontal tangent. Both follow the deformed normal.
-    float strength = uShape[1].z * uShape[1].x;
-    float contour = 1.0 - smoothstep(0.0, 1.65 * hair, abs(d));
-    float glint = 1.0 - smoothstep(0.0, 1.75 * hair, abs(d + 1.45 * hair));
-    result = screenOver(result, vec3(0.0), strength * contour * mix(0.10, 0.42, abs(n.x)));
-    float catchLight = pow(max(0.0, dot(n, vec2(-0.61, -0.79))), 8.0);
-    float reflection = mix(0.08, 0.20, abs(n.y)) + 0.23 * catchLight;
-    result = screenOver(result, vec3(0.94, 0.97, 1.0), strength * glint * reflection);
+    // Let the contour outlast the magnification during the handoff to the pill.
+    float strength = uShape[1].z * mix(0.66, 1.0, uShape[1].x);
+    float contour = 1.0 - smoothstep(0.0, 1.80 * hair, abs(d));
+    float glint = 1.0 - smoothstep(0.0, 1.45 * hair, abs(d + 1.55 * hair));
+    float side = abs(n.x);
+    float darken = mix(0.36, 0.53, side) - 0.11 * uOptics.x;
+    result = screenOver(result, vec3(0.0), strength * contour * darken);
+    // A thin spectral line follows the tangent. Keep the curved corners
+    // dark even when a bright video frame passes underneath.
+    vec3 highlight = mix(vec3(1.0, 0.85, 0.57), vec3(0.44, 0.72, 1.0), n.y * 0.5 + 0.5);
+    float reflection = 0.11 + 0.095 * abs(n.x * n.y) + 0.04 * side;
+    result = screenOver(result, highlight, strength * glint * reflection);
   }
   return result;
 }

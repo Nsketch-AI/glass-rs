@@ -41,6 +41,28 @@ export function iosFace(dark: boolean, t: number, shortSide: number) {
   };
 }
 
+// Measured on iOS 27 in the native MaterialSamples card. A SwiftUI picker
+// adds an inline rail on top of the glass capsule. Its black floor is 52
+// instead of 32 in dark mode, even at the high end of the system tint slider.
+// Each triple is black, mid-gray and white, in order of increasing tint.
+const faces = {
+  picker: {
+    dark: [[52,128,167],[52,128,167],[52,128,166],[49,106,135],[52,90,109]],
+    light: [[106,170,234],[120,177,234],[133,184,234],[153,193,234],[169,203,234]],
+  },
+  glass: {
+    dark: [[32,132,183],[32,132,183],[32,132,183],[28,103,141],[32,82,107]],
+    light: [[105,179,251],[121,186,251],[136,193,251],[158,204,251],[178,215,251]],
+  },
+} as const;
+
+function trackTone(light: boolean, track: keyof typeof faces, t: number, index: 0 | 1 | 2) {
+  const samples = faces[track][light ? "light" : "dark"];
+  const step = Math.min(3, Math.floor(t * 4));
+  const start = samples[step]![index];
+  return start + (samples[step + 1]![index] - start) * (t * 4 - step);
+}
+
 // Keeping the moving center in the browser compositor avoids pulling a
 // stale frame over live video. The worker draws the refracting rim and lens.
 export function trackStyle(
@@ -48,6 +70,7 @@ export function trackStyle(
   floating: boolean,
   value?: TintAmount,
   tint?: string | null,
+  track: "picker" | "glass" = "picker",
 ): CSSProperties {
   const t =
     typeof value === "number" && Number.isFinite(value)
@@ -57,20 +80,22 @@ export function trackStyle(
         : value === "tinted"
           ? 1
           : 0.5;
-  const black = light ? sample(t, 103, 133, 169) : 52;
-  const white = light ? 234 : sample(t, 167, 167, 109);
-  const gray = light ? sample(t, 170, 191, 203) : sample(t, 129, 129, 90);
+  const black = trackTone(light, track, t, 0);
+  const gray = trackTone(light, track, t, 1);
+  const white = trackTone(light, track, t, 2);
   const alpha = 1 - (white - black) / 255;
   const fill = black / alpha;
   const brightness = (gray - black) / 128 / (1 - alpha);
   const blur = sample(t, 5, 10, 16);
-  const chroma = light ? 1.48 : 1.33;
+  const chroma = track === "glass"
+    ? sample(t, 1.20, 1.03, 0.60)
+    : light ? sample(t, 1.60, 1.74, 1.04) : sample(t, 1.33, 1.33, 0.87);
   return {
     "--lg-track-tint": tint
       ? `color-mix(in srgb, ${tint} ${light ? 90 : 66}%, transparent)`
       : "transparent",
     "--lg-track-fill": floating
-      ? `rgba(${fill},${fill},${fill + (light ? 1 : 3) / alpha},${alpha})`
+      ? `rgba(${fill},${fill},${fill + (track === "glass" ? 0 : light ? 1 : 3) / alpha},${alpha})`
       : "rgba(120,120,128,.24)",
     "--lg-track-filter": floating
       ? `blur(${blur}px) saturate(${chroma}) brightness(${brightness})`

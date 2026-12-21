@@ -65,6 +65,8 @@ export interface LensFrame {
   readonly barLight: number;
   readonly pill: Rect;
   readonly pillAlpha: number;
+  /** Brief attenuation of the selected label as the iOS picker lands. */
+  readonly labelDim?: number;
   readonly lens: Rect;
   readonly lensAlpha: number;
   /** 0..1: how lifted the lens is (drives magnification and shadow). */
@@ -139,6 +141,16 @@ export interface LensMachine {
  * squashes with speed). "segmented": a segmented control (`segmentedLens`).
  */
 export type LensProfile = "tabBar" | "segmented" | "ios";
+
+// Native dark selection labels briefly dim after landing. Both appearances
+// show a corresponding dip in the pill's opacity. Tie these to the same
+// elapsed time, independent of the spring that shrinks the lens.
+function settlingDip(elapsed: number): number {
+  const { start, peak, end } = iosLens.settle;
+  if (elapsed <= start || elapsed >= end) return 0;
+  const t = elapsed < peak ? (elapsed - start) / (peak - start) : (end - elapsed) / (end - peak);
+  return t * t * (3 - 2 * t);
+}
 
 export function createLensMachine(
   initial: LensLayout,
@@ -230,6 +242,7 @@ export function createLensMachine(
   // The native selector collapses before its diffuse fill reaches full
   // opacity. Keep the two springs independent so a second touch can interrupt.
   const fill = ios ? createSpring(1) : null;
+  let landingAge = Infinity;
   const touching = () => state.touch.phase === "pressed" || state.touch.phase === "dragging";
 
   const releaseLift = () => {
@@ -381,7 +394,7 @@ export function createLensMachine(
       if (reduced()) return;
       springSet(state.hover.alpha, 0);
       liftPress(state.lift, springs.lift);
-      if (fill) springTo(fill, 0, iosLens.lift.rise);
+      if (fill) springTo(fill, 0, iosLens.fillFade);
       if (quiet) return;
       lightPress(state.bar.light);
       springTo(state.bar.grow, 1, config.growRise);
@@ -452,16 +465,25 @@ export function createLensMachine(
         springSet(state.bar.pull.y, 0);
         state.deform.stretch = state.deform.rate = state.deform.pace = 0;
       }
-      if (fill) {
-        if (reduced()) springSet(fill, 1);
-        else {
-          if (!touching() && fill.target === 0) springTo(fill, 1, iosLens.fillReturn);
-          stepSpring(fill, dt);
-        }
-      }
       if (quiet) {
         if (state.liftHoldUntil !== null && now >= state.liftHoldUntil) releaseLift();
         stepLift(state.lift, dt, springs.lift);
+      }
+      if (fill) {
+        if (reduced()) {
+          springSet(fill, 1);
+          landingAge = Infinity;
+        } else {
+          // A brief tap can still be rising after the touch has ended.
+          if (fill.target === 0 && (state.lift.phase === "falling" || state.lift.phase === "resting")) {
+            springTo(fill, 1, iosLens.fillReturn);
+            landingAge = 0;
+          }
+          // A new press freezes the current dip and fades it with the
+          // rising lens. The next release restarts the dip from zero.
+          if (fill.target === 1) landingAge += dt;
+          stepSpring(fill, dt);
+        }
       }
       // Resolve the travel and deformation together at up to 1/120 s per step.
       // A missed frame must not turn a braking impulse into a large shape jump.
@@ -487,8 +509,9 @@ export function createLensMachine(
       // Crossfade early in the lift. The outgoing pill shares the lens centre and
       // its expanding contour, so there is no second, smaller outline inside it.
       const lensAlpha = clamp((lift - (quiet ? 0 : 0.1)) / 0.32, 0, 1);
+      const dip = fill ? settlingDip(landingAge) * (1 - lift) : 0;
       const pillAlpha = fill
-        ? clamp(Math.min(fill.value, 1 - lift), 0, 1)
+        ? clamp(fill.value * (1 - iosLens.settle.fillDip * dip), 0, 1)
         : clamp(1 - lift / 0.55, 0, 1);
 
       stepSpring(state.bar.grow, dt);
@@ -516,11 +539,15 @@ export function createLensMachine(
       const limit = Math.min(maxOffset, face.width * 0.1, face.height * 0.16);
       const offset = clamp(state.landing.value, -limit, limit) * (1 - lift);
       const squash = Math.abs(offset);
+      // Beyond an end slot the native lens compresses slightly and grows
+      // taller. Preserve its center, including through the recoil.
+      const compression = ios ? Math.abs(edge) * iosLens.endCompression : 0;
       const selection = fromBox({
         x: shown.x + (x - barCx + offset) * sx + edge * (ios ? 0.83 : 0.5),
         y: shown.y + (face.y - barCy) * sy,
-        width: (width * (1 + stretchAlong) - squash * compress) * (sx / growX) + Math.abs(edge) * (ios ? 0.34 : 1),
-        height: (height * (1 - squeeze * stretchAlong) + squash) * (sy / growY),
+        width: (width * (1 + stretchAlong) - squash * compress) * (sx / growX) +
+          (ios ? -compression : Math.abs(edge)),
+        height: (height * (1 - squeeze * stretchAlong) + squash + compression) * (sy / growY),
       });
       const hoverX = state.hover.x.value;
       const hoverFace = faceAt(hoverX);
@@ -534,6 +561,7 @@ export function createLensMachine(
 
       const moving =
         !!fill?.active ||
+        (fill?.target === 1 && landingAge < iosLens.settle.end) ||
         pullMoving(state.bar.pull) ||
         state.bar.grow.active ||
         liftMoving(state.lift) ||
@@ -550,6 +578,7 @@ export function createLensMachine(
         barLight: state.bar.light.value,
         pill: selection,
         pillAlpha,
+        labelDim: iosLens.settle.labelDim * dip,
         lens: selection,
         lensAlpha,
         lift,
@@ -612,6 +641,7 @@ export function lensShapes(
       shape("pill", frame.pill, pillRadii(frame.bar, frame.pill, barRadii, radius.segment), {
         alpha: frame.pillAlpha,
         tint: radius.pillTint,
+        light: radius.nativeTrack ? frame.labelDim : 0,
       }),
     );
   if (frame.lensAlpha > 0.001)

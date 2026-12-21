@@ -26,6 +26,8 @@ export interface LensFrame {
     readonly barLight: number;
     readonly pill: Rect;
     readonly pillAlpha: number;
+    /** Brief attenuation of the selected label as the iOS picker lands. */
+    readonly labelDim?: number;
     readonly lens: Rect;
     readonly lensAlpha: number;
     /** 0..1: how lifted the lens is (drives magnification and shadow). */

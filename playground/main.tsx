@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { GlassScene, GlassVideo, preloadGlass } from "@nsketch-ai/glass";
 import type { TintAmount } from "@nsketch-ai/glass";
 import { defaultValuesOf, REGISTRY, GROUPS } from "./demos/registry";
+import { selectionStyle } from "./demos/segments";
 import type { Control, Entry, Values } from "./demos/registry";
 import { PHOTOS } from "./site";
 import type { Backdrop } from "./site";
@@ -28,7 +29,23 @@ const initial = (entry: Entry) => ({
   ...defaultValuesOf(entry),
   ...(entry.id === "segmented" ? { floating: "on" } : {}),
   ...(compare ? { reference: "240" } : {}),
+  ...(entry.id === "segmented" && query.get("track") === "picker"
+    ? { track: "picker" }
+    : {}),
 });
+function linkedValues(entry: Entry): Values {
+  const values: Values = initial(entry);
+  const selection = selectionStyle(new URLSearchParams(location.search).get("selection"));
+  return values.selection && selection ? { ...values, selection } : values;
+}
+
+function componentLink(entry: Entry, selection?: string) {
+  const path = "/liquid-glass/" + entry.id;
+  return selection && entry.controls.some((c) => c.key === "selection")
+    ? path + "?selection=" + selection
+    : path;
+}
+
 const swatches = [
   "#ff6961",
   "#ffb340",
@@ -115,9 +132,16 @@ function App() {
   const [entry, choose] = useState(current);
   const [values, set] = useState<Values>(() =>
     test && entry.id === "segmented"
-      ? { ...initial(entry), layout: "feed" }
-      : initial(entry),
+      ? { ...linkedValues(entry), layout: "feed" }
+      : linkedValues(entry),
   );
+  const selection = selectionStyle(values.selection);
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (selection) url.searchParams.set("selection", selection);
+    else url.searchParams.delete("selection");
+    if (url.href !== location.href) history.replaceState(history.state, "", url);
+  }, [selection]);
   const [grid, setGrid] = useState(__HAS_GRID__ && test === "grid");
   const [style, setStyle] = useState(
     query.get("style") === "light"
@@ -139,9 +163,13 @@ function App() {
   });
   const [mode, setMode] = useState("Preview");
   const [bg, setBg] = useState<Backdrop>(
-    (test || compare) && __HAS_CLIP__ ? "video" : "photo",
+    !query.has("photo") && (test || compare) && __HAS_CLIP__
+      ? "video"
+      : "photo",
   );
-  const [photo, setPhoto] = useState(PHOTOS.at(-1)!);
+  const [photo, setPhoto] = useState(
+    () => PHOTOS.find((p) => p.id === query.get("photo")) ?? PHOTOS.at(-1)!,
+  );
   const [clip, setClip] = useState(__HAS_CLIP__ ? "/clip.mp4" : "");
   const [paused, setPaused] = useState(false);
   const [error, setError] = useState("");
@@ -155,7 +183,7 @@ function App() {
   const update = (key: string, v: string) => set((s) => ({ ...s, [key]: v }));
   const navigate = (next: Entry) => {
     choose(next);
-    set(initial(next));
+    set(linkedValues(next));
     setMode("Preview");
     setOpen(false);
     window.scrollTo(0, 0);
@@ -212,7 +240,7 @@ function App() {
             <a
               key={e.id}
               aria-current={entry === e ? "page" : undefined}
-              href={"/liquid-glass/" + e.id}
+              href={componentLink(e, selection)}
               onClick={(ev) => {
                 if (
                   ev.button ||
@@ -240,7 +268,11 @@ function App() {
     !entry.color && values.color
       ? [...entry.controls, strength]
       : entry.controls
-  ).filter((c) => !ios || c.key !== "tint");
+  ).filter((c) => {
+    if (c.key === "track")
+      return ios && values.material === "regular" && values.floating === "on";
+    return !ios || c.key !== "tint";
+  });
   const Demo = entry.Demo;
   return (
     <>

@@ -163,3 +163,136 @@ test("iOS light, glass tint and color tint are independent and exportable", asyn
   await button("Moerat").click();
   await expect(bar).not.toHaveAttribute("data-lg-ios", "light");
 });
+
+test("button glass removes the second picker fill without changing tint or selection", async ({
+  page,
+}) => {
+  await page.goto("/liquid-glass/segmented?compare=1&photo=night&tint=tinted");
+  const bar = page.getByRole("radiogroup", { name: "Period" });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await expect(bar).toHaveAttribute("data-lg-entered", "");
+  await expect(bar).toHaveAttribute("data-lg-track", "glass");
+  await expect(page.locator(".stage")).toHaveCSS(
+    "background-image",
+    /photo-night/,
+  );
+  const dark = await bar.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await button("iOS picker").click();
+  await expect(bar).toHaveAttribute("data-lg-track", "picker");
+  await expect(bar).not.toHaveCSS("background-color", dark);
+  await expect(page.getByRole("slider", { name: "Glass tint" })).toHaveValue(
+    "100",
+  );
+  await button("Button glass").click();
+  await expect(bar).toHaveCSS("background-color", dark);
+  await expect(page.getByRole("radio", { name: "Week" })).toBeChecked();
+  await button("Code").click();
+  await expect(page.locator("pre")).toContainText('track="glass"');
+  await button("Moerat").click();
+  await expect(page.locator("pre")).not.toContainText('track="glass"');
+});
+
+test("selection links, preview and exported code agree across presets and controls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1190, height: 880 });
+  await page.goto("/liquid-glass/segmented?selection=blue&track=picker");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const bar = page.locator("[data-lg-segmented]");
+  const code = page.locator("pre");
+  const go = (name) => page.getByRole("link", { name, exact: true }).click();
+  await expect(button("Blue")).toHaveAttribute("aria-pressed", "true");
+  await expect(bar).toHaveAttribute("data-lg-selection", "blue");
+  await expect(bar).toHaveAttribute("data-lg-track", "picker");
+  await button("Code").click();
+  await expect(code).toContainText('selectionStyle="blue"');
+  await button("Moerat").click();
+  await expect(code).toContainText('selectionStyle="blue"');
+  await go("Tab Bar");
+  await expect(page).toHaveURL(/tab-bar\?selection=blue$/);
+  await expect(page.locator("[data-lg-tabbar]")).toHaveAttribute(
+    "data-lg-selection",
+    "blue",
+  );
+  await button("Neutral").click();
+  await expect(page).toHaveURL(/tab-bar\?selection=neutral$/);
+  await page.reload();
+  await expect(bar).toHaveAttribute("data-lg-selection", "neutral");
+  await button("Code").click();
+  await expect(code).toContainText('selectionStyle="neutral"');
+  await go("Overview");
+  await expect(bar).toHaveAttribute("data-lg-selection", "neutral");
+  await button("iOS light").click();
+  await button("Auto").click();
+  await expect(bar).not.toHaveAttribute("data-lg-selection");
+  await expect(page).toHaveURL(/liquid-glass\/overview$/);
+  await button("Code").click();
+  await expect(code).not.toContainText("selectionStyle=");
+  await go("Segmented");
+  await expect(button("Auto")).toHaveAttribute("aria-pressed", "true");
+});
+
+test.describe("pinch zoom", () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  test("3× pinch sharpens the picker and glyphs without enlarging live video", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== "chromium", "Uses Chromium pinch emulation");
+    await page.addInitScript(() => {
+      window.zoomProbe = { live: 0, textWidth: 0, sceneDpr: 0 };
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (m, ...args) {
+        const probe = window.zoomProbe;
+        if (m.type === "frame") probe.sceneDpr = m.viewport.dpr;
+        if (m.type === "display") {
+          // The initial poster can be uploaded without the live flag.
+          // Only count textures owned by this page's single glass surface.
+          const labels = new Set(
+            m.patch.upsert
+              .filter((item) => item.kind === "bitmap" && item.owner !== 0)
+              .map((item) => item.bitmap),
+          );
+          for (const { live, image, id } of m.patch.bitmaps) {
+            if (live) probe.live++;
+            else if (labels.has(id))
+              probe.textWidth = Math.max(probe.textWidth, image.width);
+          }
+        }
+        return post.call(this, m, ...args);
+      };
+    });
+    await page.goto("/liquid-glass/segmented?compare=1&track=picker");
+    const bar = page.locator("[data-lg-segmented]");
+    await expect(bar).toHaveAttribute("data-lg-labels", "");
+    const density = () =>
+      page
+        .locator("[data-lg-canvas]")
+        .first()
+        .evaluate((canvas) =>
+          Math.round(canvas.width / canvas.getBoundingClientRect().width),
+        );
+    const probe = () => page.evaluate(() => window.zoomProbe);
+    await expect.poll(density).toBe(2);
+    await expect.poll(async () => (await probe()).live).toBeGreaterThan(0);
+    const normal = await probe();
+    expect(normal.textWidth).toBeGreaterThan(0);
+    const session = await page.context().newCDPSession(page);
+    const zoom = (pageScaleFactor) =>
+      session.send("Emulation.setPageScaleFactor", { pageScaleFactor });
+    await zoom(3);
+    await expect.poll(density).toBe(6);
+    await expect(bar).toHaveCSS("width", "240px");
+    await expect
+      .poll(async () => (await probe()).live)
+      .toBeGreaterThan(normal.live);
+    await expect
+      .poll(async () => (await probe()).textWidth)
+      .toBeGreaterThan(normal.textWidth * 2);
+    const enlarged = await probe();
+    expect(enlarged.sceneDpr).toBe(2);
+    await zoom(1);
+    await expect.poll(density).toBe(2);
+  });
+});

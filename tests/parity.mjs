@@ -66,14 +66,14 @@ test("Moerat drag, stretch, reversal, edge resistance and release match in WASM"
   compare(expected, solve());
   compare(before, run());
 });
+const picker = {
+  bar: { x: 0, y: 0, width: 240, height: 32 },
+  segments: [2, 82, 162].map((x) => ({ x, y: 2, width: 76, height: 28 })),
+  dpr: 3,
+};
 test("iOS picker keeps a 32 pt track fixed through lift, drag and release at 60 and 120 Hz", async () => {
   const api = await loadMotion();
   await api.preloadGlass();
-  const picker = {
-    bar: { x: 0, y: 0, width: 240, height: 32 },
-    segments: [2, 82, 162].map((x) => ({ x, y: 2, width: 76, height: 28 })),
-    dpr: 3,
-  };
   for (const hz of [60, 120]) {
     const m = api.createLensMachine(picker, 1, { profile: "ios" });
     let frame;
@@ -95,6 +95,7 @@ test("iOS picker keeps a 32 pt track fixed through lift, drag and release at 60 
     assert.ok(widest > 101 && widest < 116);
     // The lens yields beyond the last slot while its bar stays anchored.
     assert.ok(frame.lens.x + frame.lens.width / 2 > 208);
+    assert.ok(frame.lens.width < 100 && frame.lens.height > 44);
     assert.equal(m.release(true, 1000), 2);
     for (let i = hz + 1; i <= hz * 2; i++) {
       step(i);
@@ -108,6 +109,80 @@ test("iOS picker keeps a 32 pt track fixed through lift, drag and release at 60 
     assert.equal(frame.pill.x, 162);
   }
 });
+test("iOS video picker follows the measured lift, fast reverse and two-stage release", async () => {
+  const { createLensMachine, lensShapes, preloadGlass } = await loadMotion();
+  await preloadGlass();
+  for (const hz of [60, 120]) {
+    const machine = createLensMachine(picker, 2, { profile: "ios" });
+    let elapsed = 0;
+    function step() {
+      elapsed += 1000 / hz;
+      return machine.advance(1 / hz, elapsed);
+    }
+    machine.press(2, { x: 200, y: 16 }, 0);
+    for (let i = 1; i <= hz / 2; i++) {
+      machine.move({ x: Math.max(40, 200 - (400 * i) / hz), y: 16 });
+      const frame = step();
+      if (i === hz / 12) {
+        // At 83 ms the native white selection still has a milky fill.
+        assert.ok(frame.pillAlpha > 0.35 && frame.pillAlpha < 0.45);
+        assert.ok(frame.pillAlpha > 1 - frame.lift);
+      }
+      if (i === hz / 3) {
+        assert.ok(Math.abs(frame.lens.width - 108) < 1.5);
+        assert.ok(Math.abs(frame.lens.height - 40) < 1);
+      }
+    }
+    assert.equal(machine.release(true, elapsed), 0);
+    const frames = Array.from({ length: hz / 2 }, step);
+    const at = (ms) => frames[Math.round((ms * hz) / 1000) - 1];
+    assert.ok(Math.abs(at(100).pillAlpha - 0.48) < 0.06);
+    assert.ok(Math.abs(at(167).pillAlpha - 0.73) < 0.05);
+    assert.ok(Math.abs(at(220).pillAlpha - 0.66) < 0.04);
+    assert.ok(at(220).labelDim > 0.13 && at(220).labelDim < 0.15);
+    assert.equal(at(450).labelDim, 0);
+    assert.ok(at(450).pillAlpha > 0.99);
+    const shapes = lensShapes(at(220), {
+      restBar: picker.bar,
+      bar: "capsule",
+      segment: null,
+      nativeTrack: true,
+    });
+    assert.equal(
+      shapes.find((shape) => shape.role === "pill").light,
+      at(220).labelDim,
+    );
+  }
+});
+
+test("interrupting the iOS picker release preserves the current fill and respects reduced motion", async () => {
+  const { createLensMachine } = await loadMotion();
+  let reduced = false;
+  const machine = createLensMachine(picker, 1, {
+    profile: "ios",
+    reducedMotion: () => reduced,
+  });
+  const point = { x: 120, y: 16 };
+  machine.press(1, point, 0);
+  machine.advance(0.5, 500);
+  machine.release(true, 500);
+  const before = machine.advance(0.22, 720);
+  machine.press(1, point, 720);
+  const after = machine.advance(0, 720);
+  assert.equal(after.pillAlpha, before.pillAlpha);
+  assert.equal(after.labelDim, before.labelDim);
+  assert.ok(machine.advance(0.05, 770).labelDim < after.labelDim);
+  machine.advance(0.45, 1220);
+  machine.release(true, 1220);
+  assert.equal(machine.advance(0.1, 1320).labelDim, 0);
+  assert.ok(machine.advance(0.12, 1440).labelDim > 0.13);
+  reduced = true;
+  const still = machine.advance(1 / 60, 1457);
+  assert.equal(still.pillAlpha, 1);
+  assert.equal(still.labelDim, 0);
+  assert.equal(still.lift, 0);
+});
+
 test("package renders a video and radio group on the server", () => {
   const html = renderToString(
     createElement(

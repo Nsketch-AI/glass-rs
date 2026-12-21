@@ -10,7 +10,7 @@ export function snippet(
   amount: number,
 ) {
   const body = entry
-    .code(values)
+    .code(ios ? values : { ...values, track: "picker" })
     .replace(/ tintAmount="\w+"/, (text) => (ios ? "" : text));
   const preset = ios
     ? 'preset="ios-' + appearance + '" tintAmount={' + amount + "}"

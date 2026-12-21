@@ -10,6 +10,7 @@
  */
 
 import { parseColor, TRANSPARENT } from "../core/color";
+import { segmentDensity } from "../scene/segment-density";
 import type { BoxShadow, Radii, Rect, Rgba } from "../protocol";
 import { backgroundOf } from "./paint";
 import type { BitmapStore } from "./bitmaps";
@@ -245,6 +246,7 @@ export class Walker {
   private lifted: Element[] = [];
   private snapshots = new WeakMap<Element, number>();
   dpr = 1;
+  private segmentDpr = 1;
   /** Prefix of text-run cache keys; bumped when fonts load so stale runs are not reused. */
   epoch = 0;
 
@@ -263,6 +265,7 @@ export class Walker {
   /** Prepare for a pass that walks below `targets`: read scroll positions, lift label colors. */
   begin(targets: readonly Element[], fresh: boolean): void {
     this.dpr = devicePixelRatio || 1;
+    this.segmentDpr = segmentDensity(this.dpr, window.visualViewport?.scale ?? 1);
     this.frames.begin();
     const viewport = this.frames.scrollers.get(VIEWPORT);
     const fixed = this.frames.scrollers.get(FIXED);
@@ -1064,9 +1067,8 @@ export class Walker {
 
   /** A moving selection resamples its labels twice. Retain the fine strokes on 1x displays. */
   private labelDpr(el: Element | null, owner: number): number {
-    return owner && this.dpr < 2 && el?.closest("[data-lg-segmented]:not([data-lg-native-labels])")
-      ? this.dpr * 2
-      : this.dpr;
+    if (!owner || !el?.closest("[data-lg-segmented]:not([data-lg-native-labels])")) return this.dpr;
+    return this.segmentDpr < 2 ? this.segmentDpr * 2 : this.segmentDpr;
   }
 
   /** A text run's draft, reusing a cached sheet/bitmap or queueing it for end-of-pass batching. */

@@ -214,6 +214,8 @@ export interface Shape {
 /** A glass surface for one frame. */
 export interface SurfaceFrame {
     readonly id: number;
+    /** Optional output density. The video and scene backdrop stay at viewport DPR. */
+    readonly rasterDpr?: number;
     /** Stacking rank, ascending: a higher rank sees every lower surface in its backdrop. */
     readonly rank: number;
     /** Where the surface's border box is on screen now (after CSS transforms). */

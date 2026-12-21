@@ -1,4 +1,4 @@
-import { segments } from "./segments";
+import { segments, selectionStyle } from "./segments";
 import {
   GlassMorph,
   GlassPageControl,
@@ -74,6 +74,7 @@ export function OverviewDemo({ values }: DemoProps) {
       />
       <GlassSegmented
         tint={glassTint(values)}
+        selectionStyle={selectionStyle(values.selection)}
         kind="radio"
         defaultValue="week"
         aria-label="Period"
@@ -264,6 +265,8 @@ export function SegmentedDemo({ values }: DemoProps) {
       kind="radio"
       defaultValue={selected}
       scrollable={scrollable}
+      selectionStyle={selectionStyle(values.selection)}
+      track={values.track === "glass" ? "glass" : "picker"}
       style={style}
       tint={glassTint(values)}
       material={values.material === "clear" ? "clear" : "regular"}
@@ -329,6 +332,7 @@ export function TabBarDemo({ values }: DemoProps) {
       <div className="demo-tabbar-dock">
         <GlassTabBar
           tint={glassTint(values)}
+          selectionStyle={selectionStyle(values.selection)}
           minimized={minimized}
           onMinimizedChange={setMinimized}
           value={activeTab}

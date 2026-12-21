@@ -142,6 +142,16 @@ const css = `
 [data-lg-strip]>[data-lg-segment]{flex:1 0 auto;white-space:nowrap}
 [data-lg-ios=dark][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(235 235 245 / .30)}
 [data-lg-ios=light][data-lg-fallback] [data-lg-segment][data-selected]{background:white}
+/* Selection ink and the pressed fill are independent of the track material.
+   Use the same variable in the label texture, native DOM and fallback. */
+[data-lg-segmented][data-lg-selection=neutral]{--_lg-selection:#fff}
+[data-lg-segmented][data-lg-selection=neutral][data-lg-appearance=light]{--_lg-selection:#000}
+[data-lg-segmented][data-lg-selection=blue]{--_lg-selection:#0091ff}
+[data-lg-segmented][data-lg-selection=blue][data-lg-appearance=light]{--_lg-selection:#0066d3}
+[data-lg-selection=neutral][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(235 235 245 / .30)}
+[data-lg-selection=neutral][data-lg-fallback][data-lg-appearance=light] [data-lg-segment][data-selected]{background:white}
+[data-lg-selection=blue][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .34)}
+[data-lg-selection=blue][data-lg-fallback][data-lg-appearance=light] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .075)}
 :where([data-lg-segment]):disabled{cursor:default;opacity:var(--lg-disabled-opacity,.45)}
 :where([data-lg-segmented]):active [data-lg-segment]:focus,[data-lg-segment]:focus:not(:focus-visible){outline:none}
 @media(hover:hover) and (pointer:fine){

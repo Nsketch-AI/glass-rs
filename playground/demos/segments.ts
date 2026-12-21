@@ -1,3 +1,8 @@
+// Auto leaves the SDK's preset-specific colors intact.
+export function selectionStyle(value?: string | null) {
+  return value === "blue" || value === "neutral" ? value : undefined;
+}
+
 export const layouts = {
   period: ["Day", "Week", "Month"],
   feed: ["Keshin", "Agent"],

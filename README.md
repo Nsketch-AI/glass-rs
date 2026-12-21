@@ -8,7 +8,7 @@ Open the downloaded HTML in a browser and choose **Try a video**. Drag the selec
 
 ## iOS comparison build
 
-[Interactive playground](https://nsketch-glass.vercel.app/liquid-glass/segmented) · [Light mode](https://nsketch-glass.vercel.app/liquid-glass/segmented?style=light) · [Video grid](https://nsketch-glass.vercel.app/liquid-glass/segmented?feed=grid) · [Native comparison app](NativeReference/README.md)
+[Interactive playground](https://glass.nsketch.ai/liquid-glass/segmented) · [Light mode](https://glass.nsketch.ai/liquid-glass/segmented?style=light) · [Video grid](https://glass.nsketch.ai/liquid-glass/segmented?feed=grid) · [Native comparison app](NativeReference/README.md)
 
 The comparison presets are included in this checkout. The older v0.2.1 release below predates these changes.
 
@@ -23,12 +23,14 @@ The comparison presets are included in this checkout. The older v0.2.1 release b
 
 - Select `ios-light` or `ios-dark` for the measured profiles. Omit the preset for Moerat.
 - On the regular iOS segmented control, the browser composites the track while the WebGL worker draws the refracting rim and moving lens. Non-scrolling labels are part of the lens image. Set `labelsInGlass={false}` to keep the labels in the DOM, the default for scrolling iOS categories.
+- The [playground](https://glass.nsketch.ai/liquid-glass/segmented?compare=1&photo=night&tint=tinted) starts with **Button glass**. Set `track="glass"` on a floating, regular iOS `GlassSegmented` to use this single glass background. The SDK default, `track="picker"`, includes the extra fill measured on the [native segmented picker](https://glass.nsketch.ai/liquid-glass/segmented?compare=1&track=picker). The two treatments share the same lens and gesture behavior.
+- Use `selectionStyle="blue"` on `GlassSegmented` or `GlassTabBar` for a blue label and a darker selection. Choose `selectionStyle="neutral"` for a white or black label on a lighter selection. Leaving the prop out corresponds to **Auto** in the playground. The iOS picker uses neutral ink by default, and the tab bar and Moerat use blue. Try [blue segments](https://glass.nsketch.ai/liquid-glass/segmented?photo=night&selection=blue) or [neutral tabs](https://glass.nsketch.ai/liquid-glass/tab-bar?photo=night&selection=neutral).
 - [Mirror a native drag in the iOS reference app](NativeReference/README.md#compare-drag-frames) and measure its recorded frames over a playing video.
 - Set `tintAmount` between 0 and 1 for regular glass. The names `clear`, `default`, and `tinted` correspond to 0, 0.5 and 1.
 - Set `material="clear"` for the separate sharp, refracting material. Its opacity is independent of the regular glass slider.
 - Set a control's `tint` to a CSS color with alpha, such as `#0a84ff40`, to apply a color tint.
 
-The segmented control composites the frosted center over the current backdrop while the worker refracts the rim and moving lens. Video uploads are limited to regions the optics read, including the extra pixels needed by blur and the lens. A browser may still decode a complete video frame. The native comparison uses SwiftUI and an offline WebKit build of this SDK. It does not read the device's Liquid Glass settings.
+The segmented control composites the frosted center over the current backdrop while the worker refracts the rim and moving lens. Video uploads are limited to regions the optics read, including the extra pixels needed by blur and the lens. Pinch zoom increases label and outline resolution in whole density steps, up to 9× with a four-megapixel budget for extra detail. This leaves the resolution of video uploads unchanged. A browser may still decode a complete video frame. The native comparison uses SwiftUI and an offline WebKit build of this SDK. It does not read the device's Liquid Glass settings.
 
 ## Install
 

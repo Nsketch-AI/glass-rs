@@ -1,4 +1,4 @@
-import { segments } from "./segments";
+import { segments, selectionStyle } from "./segments";
 import { glassTint } from "./tint";
 import type { ComponentType } from "react";
 import type { Backdrop, ComponentId } from "../site";
@@ -76,6 +76,21 @@ function tintProp(v: Values) {
   return tint && `tint="${tint}"`;
 }
 
+const selection: Control = {
+  key: "selection",
+  label: "Selection",
+  options: [
+    { value: "auto", label: "Auto" },
+    { value: "neutral", label: "Neutral" },
+    { value: "blue", label: "Blue" },
+  ],
+};
+
+function selectionProp(v: Values) {
+  const style = selectionStyle(v.selection);
+  return style && `selectionStyle="${style}"`;
+}
+
 export const REGISTRY: readonly Entry[] = [
   {
     id: "overview",
@@ -85,12 +100,12 @@ export const REGISTRY: readonly Entry[] = [
     summary: "React renders the controls in the DOM. A worker draws the glass with WebGL2.",
     icon: "overview",
     stageHeight: 380,
-    controls: [],
+    controls: [selection],
     color: "",
     Demo: OverviewDemo,
     code: (
       v,
-    ) => `import { GlassScene, GlassSurface, GlassSwitch } from "@nsketch-ai/glass";
+    ) => `import { GlassScene, GlassSurface, GlassSwitch, GlassSegmented, GlassSegmentedItem } from "@nsketch-ai/glass";
 
 export function App() {
   return (
@@ -98,6 +113,11 @@ export function App() {
       <main>…your page…</main>
       <GlassSurface radius={28}${propsLine([tintProp(v)])}>
         <GlassSwitch defaultChecked${propsLine([v.color && `tint="${v.color}"`])} aria-label="Glass" />
+        <GlassSegmented kind="radio" defaultValue="week"${propsLine([selectionProp(v), tintProp(v)])} aria-label="Period">
+          <GlassSegmentedItem value="day">Day</GlassSegmentedItem>
+          <GlassSegmentedItem value="week">Week</GlassSegmentedItem>
+          <GlassSegmentedItem value="month">Month</GlassSegmentedItem>
+        </GlassSegmented>
       </GlassSurface>
     </GlassScene>
   );
@@ -307,6 +327,15 @@ export function App() {
     icon: "segmented",
     controls: [
       {
+        key: "track",
+        label: "Track",
+        options: [
+          { value: "glass", label: "Button glass" },
+          { value: "picker", label: "iOS picker" },
+        ],
+      },
+      selection,
+      {
         key: "layout",
         label: "Layout",
         options: [
@@ -340,6 +369,8 @@ export function App() {
         v.material === "clear" && 'material="clear"',
         v.floating === "on" && "floating",
         scrollable && "scrollable",
+        v.track === "glass" && v.floating === "on" && v.material === "regular" && 'track="glass"',
+        selectionProp(v),
         style && `style={{ width: "${style.width}" }}`,
         tintProp(v),
       ]);
@@ -422,6 +453,7 @@ ${labels.map(t => `  <GlassSegmentedItem value="${t}">${t}</GlassSegmentedItem>`
     summary: "Drag the active tab past either end to stretch the bar.",
     icon: "tab-bar",
     controls: [
+      selection,
       {
         key: "tabs",
         label: "Tabs",
@@ -442,16 +474,26 @@ ${labels.map(t => `  <GlassSegmentedItem value="${t}">${t}</GlassSegmentedItem>`
     color: "",
     Demo: TabBarDemo,
     code: (v) => {
-      const extra = propsLine([tintProp(v), v.material === "clear" && 'material="clear"']);
-      const remaining =
-        v.tabs === "3"
-          ? '<GlassTab value="profile" icon={profile} label="Profile" />'
-          : '<GlassTab value="library" icon={library} label="Library" />\n  <GlassTab value="settings" icon={settings} label="Settings" />';
-      return `const [minimized, setMinimized] = useState(false);
-<GlassTabBar minimized={minimized} onMinimizedChange={setMinimized} minimizeOnScroll defaultValue="home"${extra} aria-label="Sections">
-  <GlassTab value="home" icon={home} label="Home" />
-  <GlassTab value="search" icon={search} label="Search" />
-  ${remaining}
+      const extra = propsLine([selectionProp(v), tintProp(v), v.material === "clear" && 'material="clear"']);
+      // Keep the copied example self-contained, including the tab icons.
+      const tab = (label: string, icon: string) =>
+        `  <GlassTab value="${label.toLowerCase()}" label="${label}" icon={
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.25} strokeLinecap="round">
+      ${icon}
+    </svg>
+  } />`;
+      const tabs = [
+        tab("Home", '<path d="M1.5 7.5 8 2l6.5 5.5M3 6.5V14h3.5v-4h3v4H13V6.5" />'),
+        tab("Search", '<circle cx="7" cy="7" r="4.25" /><path d="M10.25 10.25 13.5 13.5" />'),
+      ];
+      if (v.tabs === "3") {
+        tabs.push(tab("Profile", '<circle cx="8" cy="5" r="3" /><path d="M2 14a6 5 0 0 1 12 0" />'));
+      } else {
+        tabs.push(tab("Library", '<path d="M3 2v12M6 2v12M9 2v12M11 3l3 10" />'));
+        tabs.push(tab("Settings", '<circle cx="8" cy="8" r="3" /><path d="M8 2v2m0 8v2M2 8h2m8 0h2M4 4l1 1m6 6 1 1M4 12l1-1m6-6 1-1" />'));
+      }
+      return `<GlassTabBar minimizeOnScroll defaultValue="home"${extra} aria-label="Sections">
+${tabs.join("\n")}
 </GlassTabBar>`;
     },
   },

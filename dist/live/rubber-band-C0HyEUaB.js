@@ -133,6 +133,16 @@ var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-p
 [data-lg-strip]>[data-lg-segment]{flex:1 0 auto;white-space:nowrap}
 [data-lg-ios=dark][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(235 235 245 / .30)}
 [data-lg-ios=light][data-lg-fallback] [data-lg-segment][data-selected]{background:white}
+/* Selection ink and the pressed fill are independent of the track material.
+   Use the same variable in the label texture, native DOM and fallback. */
+[data-lg-segmented][data-lg-selection=neutral]{--_lg-selection:#fff}
+[data-lg-segmented][data-lg-selection=neutral][data-lg-appearance=light]{--_lg-selection:#000}
+[data-lg-segmented][data-lg-selection=blue]{--_lg-selection:#0091ff}
+[data-lg-segmented][data-lg-selection=blue][data-lg-appearance=light]{--_lg-selection:#0066d3}
+[data-lg-selection=neutral][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(235 235 245 / .30)}
+[data-lg-selection=neutral][data-lg-fallback][data-lg-appearance=light] [data-lg-segment][data-selected]{background:white}
+[data-lg-selection=blue][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .34)}
+[data-lg-selection=blue][data-lg-fallback][data-lg-appearance=light] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .075)}
 :where([data-lg-segment]):disabled{cursor:default;opacity:var(--lg-disabled-opacity,.45)}
 :where([data-lg-segmented]):active [data-lg-segment]:focus,[data-lg-segment]:focus:not(:focus-visible){outline:none}
 @media(hover:hover) and (pointer:fine){
@@ -592,39 +602,157 @@ function k(e, t, n) {
 		saturation: e ? O(t, 1.08, .91, .48) + .12 * r : O(t, 1.08, .91, .51)
 	};
 }
-function A(e, t, n, r) {
-	let i = typeof n == "number" && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : n === "clear" ? 0 : n === "tinted" ? 1 : .5, a = e ? O(i, 103, 133, 169) : 52, o = e ? 234 : O(i, 167, 167, 109), s = e ? O(i, 170, 191, 203) : O(i, 129, 129, 90), c = 1 - (o - a) / 255, l = a / c, u = (s - a) / 128 / (1 - c), d = O(i, 5, 10, 16), f = e ? 1.48 : 1.33;
+var A = {
+	picker: {
+		dark: [
+			[
+				52,
+				128,
+				167
+			],
+			[
+				52,
+				128,
+				167
+			],
+			[
+				52,
+				128,
+				166
+			],
+			[
+				49,
+				106,
+				135
+			],
+			[
+				52,
+				90,
+				109
+			]
+		],
+		light: [
+			[
+				106,
+				170,
+				234
+			],
+			[
+				120,
+				177,
+				234
+			],
+			[
+				133,
+				184,
+				234
+			],
+			[
+				153,
+				193,
+				234
+			],
+			[
+				169,
+				203,
+				234
+			]
+		]
+	},
+	glass: {
+		dark: [
+			[
+				32,
+				132,
+				183
+			],
+			[
+				32,
+				132,
+				183
+			],
+			[
+				32,
+				132,
+				183
+			],
+			[
+				28,
+				103,
+				141
+			],
+			[
+				32,
+				82,
+				107
+			]
+		],
+		light: [
+			[
+				105,
+				179,
+				251
+			],
+			[
+				121,
+				186,
+				251
+			],
+			[
+				136,
+				193,
+				251
+			],
+			[
+				158,
+				204,
+				251
+			],
+			[
+				178,
+				215,
+				251
+			]
+		]
+	}
+};
+function j(e, t, n, r) {
+	let i = A[t][e ? "light" : "dark"], a = Math.min(3, Math.floor(n * 4)), o = i[a][r];
+	return o + (i[a + 1][r] - o) * (n * 4 - a);
+}
+function M(e, t, n, r, i = "picker") {
+	let a = typeof n == "number" && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : n === "clear" ? 0 : n === "tinted" ? 1 : .5, o = j(e, i, a, 0), s = j(e, i, a, 1), c = 1 - (j(e, i, a, 2) - o) / 255, l = o / c, u = (s - o) / 128 / (1 - c), d = O(a, 5, 10, 16), f = i === "glass" ? O(a, 1.2, 1.03, .6) : e ? O(a, 1.6, 1.74, 1.04) : O(a, 1.33, 1.33, .87);
 	return {
 		"--lg-track-tint": r ? `color-mix(in srgb, ${r} ${e ? 90 : 66}%, transparent)` : "transparent",
-		"--lg-track-fill": t ? `rgba(${l},${l},${l + (e ? 1 : 3) / c},${c})` : "rgba(120,120,128,.24)",
+		"--lg-track-fill": t ? `rgba(${l},${l},${l + (i === "glass" ? 0 : e ? 1 : 3) / c},${c})` : "rgba(120,120,128,.24)",
 		"--lg-track-filter": t ? `blur(${d}px) saturate(${f}) brightness(${u})` : "blur(8px)"
 	};
 }
 //#endregion
 //#region vendor/moerat/src/motion/range.ts
-var j = (e, t, n) => Math.min(Math.max(e, t), n);
-function M(e, { min: t, max: n, step: r }) {
+var N = (e, t, n) => Math.min(Math.max(e, t), n);
+function P(e, { min: t, max: n, step: r }) {
 	if (!(n > t)) return t;
-	let i = j(e, t, n);
+	let i = N(e, t, n);
 	if (r > 0) {
 		i = t + Math.round((i - t) / r) * r;
 		let e = (String(r).split(".")[1] ?? "").length;
-		i = j(Number(i.toFixed(e)), t, n);
+		i = N(Number(i.toFixed(e)), t, n);
 	}
 	return i;
 }
-var N = (e, { min: t, max: n }) => n > t ? j((e - t) / (n - t), 0, 1) : 0, P = (e, t, n) => M(n.min + (t > 0 ? j(e / t, 0, 1) : 0) * (n.max - n.min), n);
+var F = (e, { min: t, max: n }) => n > t ? N((e - t) / (n - t), 0, 1) : 0, I = (e, t, n) => P(n.min + (t > 0 ? N(e / t, 0, 1) : 0) * (n.max - n.min), n);
 //#endregion
 //#region vendor/moerat/src/core/rubber-band.ts
-function F(e, t, n = .55) {
+function L(e, t, n = .55) {
 	return !(t > 0) || e === 0 ? 0 : Math.sign(e) * (1 - 1 / (Math.abs(e) * n / t + 1)) * t;
 }
-function I(e, t, n, r, i = n) {
+function R(e, t, n, r, i = n) {
 	let a = e.x < t.x ? e.x - t.x : e.x > t.x + t.width ? e.x - t.x - t.width : 0, o = e.y < t.y ? e.y - t.y : e.y > t.y + t.height ? e.y - t.y - t.height : 0;
 	return {
-		x: F(a, n, r),
-		y: F(o, i, r)
+		x: L(a, n, r),
+		y: L(o, i, r)
 	};
 }
 //#endregion
-export { i as C, c as S, h as _, N as a, p as b, S as c, C as d, D as f, u as g, d as h, P as i, x as l, l as m, I as n, k as o, E as p, M as r, A as s, F as t, w as u, v, s as w, m as x, f as y };
+export { i as C, c as S, h as _, F as a, p as b, S as c, C as d, D as f, u as g, d as h, I as i, x as l, l as m, R as n, k as o, E as p, P as r, M as s, L as t, w as u, v, s as w, m as x, f as y };

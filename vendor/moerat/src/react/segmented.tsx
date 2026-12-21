@@ -63,6 +63,17 @@ export interface GlassSegmentedProps extends Omit<
   specular?: boolean;
   material?: MaterialKind;
   tint?: string | null;
+  /**
+   * Floating regular iOS controls use the system picker rail by default.
+   * Choose "glass" for a single layer matching a glass button.
+   */
+  track?: "picker" | "glass";
+  /**
+   * "neutral" uses the system picker ink and lighter selection.
+   * "blue" uses a blue accent and a darkened selection, as on a tab bar.
+   * Omit for the control's default (neutral iOS picker, blue tabs and Moerat).
+   */
+  selectionStyle?: "neutral" | "blue";
   /** The bar's corners. Default: "capsule". */
   radius?: RadiusSpec;
   /** The pill's corners. Default: the bar's less the pill's inset, concentric with the bar. */
@@ -109,6 +120,8 @@ export function GlassSegmented({
   labelsInGlass: drawLabels,
   bleed,
   floating = false,
+  track = "picker",
+  selectionStyle,
   appearance,
   name,
   ref,
@@ -195,7 +208,11 @@ export function GlassSegmented({
         segment: segmentRadius ?? null,
         restBar: layout.bar,
         selectionColor: selectionColor.current,
-        pillTint: ios ? (light ? lightPill : darkPill) : undefined,
+        // No explicit tint lets the bar shader choose its darkening pill
+        // in both appearances. The neutral picker needs a separate fill.
+        pillTint: (selectionStyle ? selectionStyle === "neutral" : ios)
+          ? ((appearance ?? scene?.appearance) === "light" ? lightPill : darkPill)
+          : undefined,
         nativeTrack,
         tabBar,
       });
@@ -207,7 +224,7 @@ export function GlassSegmented({
     "still",
   );
 
-  useIsomorphicLayoutEffect(() => wake(), [wake, ios, light, nativeTrack]);
+  useIsomorphicLayoutEffect(() => wake(), [wake, ios, light, nativeTrack, selectionStyle]);
   const measure = useCallback((): { layout: LensLayout; values: string[] } | null => {
     if (!bar) return null;
     const items = [...bar.querySelectorAll<HTMLButtonElement>(segmentSelector)].filter(
@@ -293,7 +310,7 @@ export function GlassSegmented({
         engine.resolveColor("var(--_lg-selection, #0091ff)", bar) ?? undefined;
       wake();
     });
-    colors.observe(bar, { attributes: true, attributeFilter: ["style", "class", "data-lg-tone"] });
+    colors.observe(bar, { attributes: true, attributeFilter: ["style", "class", "data-lg-tone", "data-lg-appearance", "data-lg-selection"] });
     return () => {
       colors.disconnect();
       resize?.disconnect();
@@ -456,14 +473,16 @@ export function GlassSegmented({
     <>
       <div
         {...props}
-        style={nativeTrack ? { ...trackStyle(light, floating, parentScene?.tintAmount, tint), ...props.style } : props.style}
+        style={nativeTrack ? { ...trackStyle(light, floating, parentScene?.tintAmount, tint, track), ...props.style } : props.style}
         ref={mergedRef}
         role={kind === "radio" ? "radiogroup" : "tablist"}
         aria-orientation="horizontal"
         aria-disabled={disabled || undefined}
         data-lg-segmented=""
+        data-lg-selection={selectionStyle}
         data-lg-ios={ios ? (light ? "light" : "dark") : undefined}
         data-lg-backdrop={nativeTrack || undefined}
+        data-lg-track={nativeTrack && floating ? track : undefined}
         data-lg-scrollable={scrollable || undefined}
         data-lg-native-labels={!labelsInGlass || undefined}
         onKeyDown={chain(keyDown, onKeyDown)}

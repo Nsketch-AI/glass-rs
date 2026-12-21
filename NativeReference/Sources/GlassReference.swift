@@ -1,7 +1,17 @@
 import SwiftUI
 
 @main struct GlassReference: App {
-  var body: some Scene { WindowGroup { Comparison() } }
+  var body: some Scene {
+    WindowGroup {
+      if UserDefaults.standard.bool(forKey: "selections") {
+        SelectionSamples(theme: Sample().theme)
+      } else if UserDefaults.standard.bool(forKey: "calibrate") {
+        MaterialSamples(theme: Sample().theme)
+      } else {
+        Comparison()
+      }
+    }
+  }
 }
 
 struct Comparison: View {
@@ -89,6 +99,7 @@ struct Comparison: View {
         HStack {
           Menu {
             Toggle("Mirror Apple drags", isOn: $paired)
+            Toggle("Button glass on SDK track", isOn: $sample.buttonGlass)
             Picker("Component", selection: $sample.kind) {
               ForEach(choices, id: \.self) { Text($0).tag($0) }
             }
@@ -140,7 +151,9 @@ struct Comparison: View {
           }
           .clipShape(.rect(cornerRadius: 20))
         Spacer(minLength: 0)
-        caption("Nsketch Glass", status)
+        caption(
+          sample.buttonGlass && ["Segmented", "Feed"].contains(sample.kind)
+            ? "Nsketch · Button glass" : "Nsketch Glass", status)
         SDKPanel(sample: $sample, status: $status, probe: probe)
           .frame(width: width, height: height)
           .clipShape(.rect(cornerRadius: 20))

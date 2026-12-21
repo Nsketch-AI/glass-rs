@@ -52,6 +52,7 @@ export declare class Walker {
     private lifted;
     private snapshots;
     dpr: number;
+    private segmentDpr;
     /** Prefix of text-run cache keys; bumped when fonts load so stale runs are not reused. */
     epoch: number;
     constructor(root: Element, frames: Frames, store: BitmapStore, ledger: Ledger, host: WalkHost);

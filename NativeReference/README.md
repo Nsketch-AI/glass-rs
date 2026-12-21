@@ -43,6 +43,25 @@ node NativeReference/frames.mjs dark.mp4
 
 The two magenta markers indicate native input and the mirrored input displayed by WebKit. The script decodes every recorded frame, preserves its presentation timestamp in CSV, and exports a JSON summary and a sheet of 19 paired samples. It uses the top marker to identify three drags and the next 300 ms after each release. The RGB error covers a 280 pt wide strip centered on the track, sampled at two pixels per point. The rim band is 12–24 pt from the centerline and includes the moving lens. Background error is measured above and below that strip. The summary reports both raw error and results for frames with an adjacent background error of at most 5 levels out of 255. Inspect the full recording for stalls and drift. A missing WebKit marker is reported as null. Turn off both launch flags for normal use.
 
+## Compare default selection colors
+
+Launch with `-selections YES -theme dark` or `-selections YES -theme light`. The reference shows an inline segmented picker, a second picker on regular glass and a native TabView over the same Night photograph. The app leaves the system accent and selection fills unchanged. Set `-selections NO` before continuing with calibration or recording.
+
+## Check a glass tint
+
+In Settings → Appearance → Liquid Glass, choose a system tint. Launch the calibration card at that setting in each appearance. Run this on a 1320 × 2868 iPhone 17 Pro Max simulator in portrait. Let the glass settle before capturing.
+
+```sh
+xcrun simctl launch --terminate-running-process booted ai.nsketch.GlassReference -calibrate YES -theme dark
+sleep 3
+xcrun simctl io booted screenshot tone-dark.png
+node NativeReference/tones.mjs tone-dark.png
+```
+
+The card shows a native picker over regular glass, a plain glass capsule and a glass button across seven gray backgrounds. The second line in each row is the inline picker. The script samples the red channel away from text. At maximum tint over black, the dark picker measured 52, the capsule 32 and the button 31 out of 255. Only the SDK panel changes when selecting Button glass.
+
+Use `-calibrate NO -buttonGlass NO` to return to the paired picker test. Pass `-buttonGlass YES` to compare the darker single layer against the same native picker. Match `-amount` to the simulator tint on a 0–1 scale. The web playground defaults to Button glass. The reference app and the SDK default to the picker treatment.
+
 ## Reproduce a measurement
 
 Use the iPhone 17 Pro Max simulator at default text size in portrait. The calibrated layout uses 1320 × 2868 screenshots. Launch arguments select a repeatable sample. These commands assume only the target simulator is booted.

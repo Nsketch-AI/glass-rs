@@ -522,7 +522,7 @@ export class Renderer {
     for (const surface of frame.surfaces) {
       const slot = this.slots.get(surface.id);
       if (!slot) continue;
-      const plan = planSurface(surface, this.factsFor(surface), view, dpr);
+      const plan = planSurface(surface, this.factsFor(surface), view, surface.rasterDpr ?? dpr);
       if (isEmpty(plan.footprint) && isEmpty(plan.paint)) continue;
       plans.push(plan);
       planned.add(surface.id);
@@ -1278,10 +1278,13 @@ export class Renderer {
       plan.dpr < 2 &&
       Math.max(plan.width, plan.height) * 2 <= this.maxTexture;
     const dpr = plan.dpr * (magnified ? 2 : 1);
-    const top = magnified ? 1 : surface.bleed[0];
-    const left = magnified ? 1 : surface.bleed[3];
-    const width = magnified ? Math.ceil((surface.size.width + 2) * dpr) : plan.width;
-    const height = magnified ? Math.ceil((surface.size.height + 2) * dpr) : plan.height;
+    // The native track samples labels inside the bar only. Avoid allocating
+    // its transparent drag and shadow margins a second time at pinch density.
+    const tight = magnified || plan.set.shapes[0]?.nativeTrack;
+    const top = tight ? 1 : surface.bleed[0];
+    const left = tight ? 1 : surface.bleed[3];
+    const width = tight ? Math.ceil((surface.size.width + 2) * dpr) : plan.width;
+    const height = tight ? Math.ceil((surface.size.height + 2) * dpr) : plan.height;
     if (!slot.labels || slot.labels.width !== width || slot.labels.height !== height) {
       deleteTarget(gl, slot.labels);
       slot.labels = createTarget(gl, width, height);

@@ -259,4 +259,13 @@ function P(e, t, n) {
 	return j(N(e, t, n));
 }
 //#endregion
-export { n as a, P as i, M as n, h as o, j as r, g as t };
+//#region vendor/moerat/src/scene/segment-density.ts
+function F(e, t) {
+	return !Number.isFinite(t) || t <= 1.01 ? e : Math.max(e, Math.min(9, Math.ceil(e * t - .01)));
+}
+function I(e, t, n, r) {
+	let i = 8192 / Math.max(1, n, r), a = Math.sqrt(4194304 / Math.max(1, n * r));
+	return Math.min(e, i, Math.max(t, Math.floor(a)));
+}
+//#endregion
+export { j as a, h as c, M as i, F as n, P as o, g as r, n as s, I as t };
