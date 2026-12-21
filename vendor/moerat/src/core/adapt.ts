@@ -6,9 +6,9 @@ import { TONE_FADE_S } from "./tone";
  * each surface's backdrop (mean luma, variation, bright share; `BackdropReading`) and the page
  * decides:
  *
- * - Regular glass is adaptive. Small pieces (controls, toolbars, tab bars) flip between light
+ * - Regular glass is adaptive. Under Moerat, small pieces (controls, toolbars, tab bars) flip between light
  *   and dark glass with what is behind them, and so do the symbols and text on them. Large
- *   pieces (panels, menus, sidebars) never flip. Fine detail behind a surface softens its
+ *   pieces stay fixed. The ios-auto preset also adapts large surfaces. Fine detail behind a surface softens its
  *   color and deepens its shadow to keep labels legible.
  * - Clear glass has no adaptive look of its own: it stays transparent and needs a dimming layer
  *   between it and bright content for what is on it (bright, bold symbols and text) to read.
@@ -54,6 +54,8 @@ export interface AdaptInput {
   readonly appearance: Appearance;
   /** Whether the surface may flip (regular, small, not floating, appearance not pinned). */
   readonly flips: boolean;
+  /** Use the same background thresholds in either OS color scheme. */
+  readonly automatic?: boolean;
   /** The light bottom toolbar tolerates dimmer media before changing tone. */
   readonly toolbar?: boolean;
   /** The tone a strong tint calls for (`tintTone`), which no backdrop overrides. */
@@ -165,7 +167,8 @@ export function resolveTone(
   if (!input.flips) return input.appearance;
   // The light bottom toolbar retains its bright face even over mixed,
   // dim footage. Reserve a dark face for sustained near-black backdrops.
-  const [low, high] = input.toolbar && input.appearance === "light"
+  const [low, high] = input.automatic ? [0.36, 0.52] as const
+    : input.toolbar && input.appearance === "light"
     ? [0.06, 0.16] as const
     : HYSTERESIS[input.appearance];
   if (levels.luma > high) return "light";
@@ -417,7 +420,7 @@ export function adaptMaterial(
   // imagery than over white. Use the smoothed GPU reading for the whole
   // bar so the selection does not hunt as it crosses individual pixels.
   if (toolbar && tone === "light") {
-    const dim = 0.085 * (1 - smoothstep(0.20, 0.94, levels.luma));
+    const dim = 0.135 * (1 - smoothstep(0.20, 0.94, levels.luma));
     return quantized({ ...material, dim });
   }
   // Keep the frost cache shared. Compress the face toward the label's opposite pole over

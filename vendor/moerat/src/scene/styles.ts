@@ -134,6 +134,9 @@ const css = `
   font-size:15px;font-weight:450;column-gap:8px;letter-spacing:-.3px;
   box-shadow:0 5px 12px rgb(0 0 0 / .045),inset 0 3px 9px rgb(0 0 0 / .035)
 }
+[data-lg-segmented][data-lg-track=toolbar][data-lg-ios=light]{
+  box-shadow:0 4px 10px rgb(0 0 0 / .022),inset 0 3px 11px rgb(0 0 0 / .016)
+}
 [data-lg-ios] [data-lg-segment]{padding-block:1px 0}
 [data-lg-ios] [data-lg-segment][data-selected]{font-weight:550;letter-spacing:.04px}
 [data-lg-track=toolbar][data-lg-ios] [data-lg-segment]{padding-block:0}
@@ -155,9 +158,9 @@ const css = `
 /* Selection ink and the pressed fill are independent of the track material.
    Use the same variable in the label texture, native DOM and fallback. */
 [data-lg-segmented][data-lg-selection=neutral]{--_lg-selection:#fff}
-[data-lg-segmented][data-lg-selection=neutral][data-lg-appearance=light]{--_lg-selection:#000}
+[data-lg-segmented][data-lg-selection=neutral]:is([data-lg-tone=light],[data-lg-appearance=light]:not([data-lg-tone])){--_lg-selection:#000}
 [data-lg-segmented][data-lg-selection=blue]{--_lg-selection:#0091ff}
-[data-lg-segmented][data-lg-selection=blue][data-lg-appearance=light]{--_lg-selection:#0066d3}
+[data-lg-segmented][data-lg-selection=blue]:is([data-lg-tone=light],[data-lg-appearance=light]:not([data-lg-tone])){--_lg-selection:#0066d3}
 [data-lg-track=toolbar][data-lg-ios][data-lg-selection=neutral]{--_lg-selection:var(--lg-segment-selected-color)}
 [data-lg-track=toolbar][data-lg-ios=dark][data-lg-selection=blue]{--_lg-selection:#0091ff}
 [data-lg-track=toolbar][data-lg-ios=light][data-lg-selection=blue]{--_lg-selection:#0066d3}
@@ -174,7 +177,7 @@ const css = `
   :where([data-lg-fallback] [data-lg-segment]:hover:not(:disabled,[data-selected])){background-color:rgb(0 0 0 / .05)}
   :where([data-lg-fallback][data-lg-appearance=dark] [data-lg-segment]:hover:not(:disabled,[data-selected])){background-color:rgb(255 255 255 / .08)}
 }
-:where([data-lg-preset="ios-light"],[data-lg-preset="ios-dark"]) [data-lg-switch]{
+:where([data-lg-preset^="ios-"]) [data-lg-switch]{
   --lg-switch-width:64px;--lg-switch-height:28px;--lg-switch-thumb-width:37px
 }
 :where([data-lg-switch]){
@@ -526,9 +529,16 @@ const css = `
 :where([data-lg-fallback]:is([data-lg-tone=dark],[data-lg-appearance=dark]:not([data-lg-tone])),[data-lg-group][data-lg-appearance=dark]:not([data-lg-entered]) [data-lg-button]){
   background-color:var(--lg-fallback-dark,rgb(44 44 46 / .82))
 }
+/* Automatic glass owns the ink even if the first reading agrees with
+   the OS appearance and the app page uses the opposite text color. */
+:where([data-lg-preset=ios-auto]) [data-lg-surface][data-lg-tone=light]:not([data-lg-labels]){color:var(--lg-label-light,#000)!important}
+:where([data-lg-preset=ios-auto]) [data-lg-surface][data-lg-tone=dark]:not([data-lg-labels]){color:var(--lg-label-dark,#fff)!important}
 [data-lg-surface][data-lg-appearance=dark][data-lg-tone=light]:not([data-lg-labels]){color:var(--lg-label-light,#000)!important}
 [data-lg-surface][data-lg-appearance=light][data-lg-tone=dark]:not([data-lg-labels]){color:var(--lg-label-dark,#fff)!important}
 [data-lg-surface][data-lg-fading]:not([data-lg-labels],[data-lg-lifted]){transition:color ${TONE_FADE_S}s cubic-bezier(.45,0,.55,1)!important}
+[data-lg-preset=ios-auto] [data-lg-surface][data-lg-backdrop][data-lg-fading]{
+  transition:background-color ${TONE_FADE_S}s ease,color ${TONE_FADE_S}s ease!important
+}
 }
 `;
 

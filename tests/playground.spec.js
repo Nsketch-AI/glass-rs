@@ -490,3 +490,100 @@ test("Photos toolbar responds to press and backdrop and preserves the selection"
   await expect(page.locator("pre")).toContainText('track="toolbar"');
   await expect(page.locator("pre")).toContainText("adaptive");
 });
+
+test("iOS Auto reads each backdrop, preserves the selection and carries through to tabs and code", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1190, height: 880 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/liquid-glass/segmented?photo=aurora&style=auto&tint=1");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const bar = page.locator("[data-lg-segmented]");
+  await expect(button("iOS Auto")).toHaveAttribute("aria-pressed", "true");
+  await expect(bar).toHaveAttribute("data-lg-entered", "");
+  await expect(bar).toHaveAttribute("data-lg-ios", "light");
+  await expect(bar).toHaveCSS("--_lg-selection", "#000");
+  await page.getByRole("radio", { name: "Day" }).click();
+  await button("Night").click();
+  await expect(bar).toHaveAttribute("data-lg-ios", "dark");
+  await expect(bar).toHaveCSS("--_lg-selection", "#fff");
+  await expect(page.getByRole("radio", { name: "Day" })).toBeChecked();
+  await button("Blue").click();
+  await expect(bar).toHaveCSS("--_lg-selection", "#0091ff");
+  await button("Light").click();
+  await expect(bar).toHaveAttribute("data-lg-ios", "light");
+  await expect(bar).toHaveCSS("--_lg-selection", "#0066d3");
+  await button("Code").click();
+  await expect(page.locator("pre")).toContainText(
+    'preset="ios-auto" tintAmount={1}',
+  );
+  await page.getByRole("link", { name: "Tab Bar", exact: true }).click();
+  await expect(page).toHaveURL(/tab-bar\?style=auto&selection=blue$/);
+  const tabs = page.locator("[data-lg-tabbar]");
+  await expect(tabs).toHaveAttribute("data-lg-tone", "light");
+  await expect(tabs).toHaveCSS("--_lg-selection", "#0066d3");
+  await button("Dark").click();
+  await expect(tabs).toHaveAttribute("data-lg-tone", "dark");
+  await expect(tabs).toHaveCSS("--_lg-selection", "#0091ff");
+  await button("iOS light").click();
+  await expect(tabs).toHaveAttribute("data-lg-tone", "light");
+  await button("iOS dark").click();
+  await expect(page).not.toHaveURL(/style=/);
+  await button("iOS Auto").click();
+  await page.reload();
+  await expect(button("iOS Auto")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Auto switches on the playing frames of one video without remounting the picker", async ({
+  page,
+}) => {
+  await page.goto("/liquid-glass/segmented?style=auto&compare=1");
+  const video = page.locator(".stage video").first();
+  const bar = page.locator("[data-lg-segmented]");
+  await expect(bar).toHaveAttribute("data-lg-entered", "");
+  await expect
+    .poll(() => video.evaluate((v) => v.currentTime))
+    .toBeGreaterThan(0.1);
+  await expect(bar).toHaveAttribute("data-lg-ios", "dark");
+  // Feed a real MediaStream through the registered video. This keeps the
+  // DOM, poster, source URL, OS appearance and surrounding page unchanged.
+  await video.evaluate(async (v) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 240;
+    const context = canvas.getContext("2d");
+    const stream = canvas.captureStream(24);
+    let tone = "white";
+    function draw() {
+      context.fillStyle = tone;
+      context.fillRect(0, 0, 320, 240);
+      context.fillStyle = "#999";
+      context.fillRect(Math.floor(performance.now() / 10) % 320, 0, 4, 240);
+    }
+    draw();
+    const clock = setInterval(draw, 40);
+    v.srcObject = stream;
+    window.testVideo = {
+      dark() {
+        tone = "black";
+      },
+      stop() {
+        clearInterval(clock);
+        stream.getTracks()[0].stop();
+      },
+    };
+    await v.play();
+  });
+  try {
+    const first = await bar.elementHandle();
+    await expect(bar).toHaveAttribute("data-lg-ios", "light");
+    await page.getByRole("radio", { name: "Month" }).click();
+    await page.evaluate(() => window.testVideo.dark());
+    await expect(bar).toHaveAttribute("data-lg-ios", "dark");
+    await expect(page.getByRole("radio", { name: "Month" })).toBeChecked();
+    expect(await first.evaluate((node) => node.isConnected)).toBe(true);
+    expect(await video.evaluate((v) => v.paused)).toBe(false);
+  } finally {
+    await page.evaluate(() => window.testVideo.stop());
+  }
+});

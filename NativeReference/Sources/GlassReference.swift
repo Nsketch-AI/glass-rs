@@ -102,6 +102,7 @@ struct Comparison: View {
           Menu {
             Toggle("Mirror Apple drags", isOn: $paired)
             Toggle("Button glass on SDK track", isOn: $sample.buttonGlass)
+            Toggle("Automatic SDK appearance", isOn: $sample.automaticGlass)
             Toggle("Blue SDK selection", isOn: $sample.blueSelection)
             Toggle("Transparent SDK Clear", isOn: $sample.transparentClear)
             Picker("Component", selection: $sample.kind) {

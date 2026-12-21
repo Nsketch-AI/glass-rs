@@ -449,3 +449,51 @@ test("the light Photos toolbar preserves contrast over video and returns to its 
     assert.equal(rest.pillAlpha, 1);
   }
 });
+
+test("iOS Auto follows sustained contrast in either OS theme without reacting to a flash", async () => {
+  const { initialAdapt, resolveMaterial, resolveTone, settle, stepAdapt } =
+    await loadMotion();
+  for (const appearance of ["light", "dark"]) {
+    const input = {
+      kind: "regular",
+      appearance,
+      flips: true,
+      toolbar: true,
+      automatic: true,
+    };
+    const look = { ...input, tint: null, width: 260, height: 48 };
+    assert.deepEqual(
+      resolveMaterial({ ...look, preset: "ios-auto" }),
+      resolveMaterial({ ...look, preset: "ios-" + appearance }),
+    );
+    const levels = (luma) => ({ luma, contrast: 0, detail: 0, bright: luma });
+    const pinned = { ...input, flips: false };
+    assert.equal(
+      resolveTone(pinned, levels(appearance === "light" ? 0 : 1), appearance),
+      appearance,
+    );
+    assert.equal(resolveTone(input, levels(0.45), appearance), appearance);
+    for (const hz of [60, 120]) {
+      let state = initialAdapt(appearance);
+      function hold(luma, seconds) {
+        state = settle(state, input, levels(luma)).state;
+        for (let n = 0; n < seconds * hz; n++)
+          state = stepAdapt(state, input, 1 / hz, false).state;
+      }
+      hold(0.17, 0.1);
+      assert.equal(state.tone, "dark");
+      hold(0.94, 0.25);
+      hold(0.2, 0.25);
+      assert.equal(state.tone, "dark");
+      assert.equal(state.mix, 1);
+      hold(0.6, 0.5);
+      assert.equal(state.tone, "light");
+      assert.ok(state.mix > 0 && state.mix < 1);
+      hold(0.45, 1);
+      assert.equal(state.mix, 0);
+      assert.equal(state.labels, 0);
+      hold(0.1, 1);
+      assert.equal(state.mix, 1);
+    }
+  }
+});

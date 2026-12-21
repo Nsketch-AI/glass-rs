@@ -1,4 +1,4 @@
-import { S as e, _ as t, b as n, c as r, d as i, f as a, g as o, h as s, l as c, m as l, n as u, o as d, p as f, t as p, u as m, v as h, w as g, x as _, y as v } from "./rubber-band-BZZv8Lu6.js";
+import { S as e, _ as t, b as n, c as r, d as i, f as a, g as o, h as s, l as c, m as l, n as u, o as d, p as f, t as p, u as m, v as h, w as g, x as _, y as v } from "./rubber-band-l6leZRfw.js";
 import { n as y, t as b } from "./stacking-CzR2aiTz.js";
 import { a as x, n as S, o as C, t as w } from "./segment-density-BzVzsIKi.js";
 import { n as T, t as E } from "./detect-D6BpKY_x.js";
@@ -46,7 +46,7 @@ function le(e, t, n) {
 	if (!t) return e.kind === "clear" ? N(e.appearance, null) : e.appearance;
 	if (e.kind === "clear") return N(n, t);
 	if (!e.flips) return e.appearance;
-	let [r, i] = e.toolbar && e.appearance === "light" ? [.06, .16] : O[e.appearance];
+	let [r, i] = e.automatic ? [.36, .52] : e.toolbar && e.appearance === "light" ? [.06, .16] : O[e.appearance];
 	return t.luma > i ? "light" : t.luma < r ? "dark" : n;
 }
 function N(e, t) {
@@ -188,7 +188,7 @@ function be(e, t, n, r = +(n === "dark"), i = !1) {
 		});
 	}
 	if (i && n === "light") {
-		let n = .085 * (1 - P(.2, .94, t.luma));
+		let n = .135 * (1 - P(.2, .94, t.luma));
 		return xe({
 			...e,
 			dim: n
@@ -292,7 +292,7 @@ var we = {
 	}
 };
 function Oe(e) {
-	let { kind: t, appearance: n, tint: r } = e, i = n === "dark", a = Math.max(1, Math.min(e.width, e.height)), o = e.floating ? 1 : L(a), s = Ee[n], c = F(e.shadowLift ?? 0), l = e.floating ? Ae(i) : c > 0 ? ke(R(o), Ae(i), c) : R(o), u = e.preset === "ios-dark" || e.preset === "ios-light";
+	let { kind: t, appearance: n, tint: r } = e, i = n === "dark", a = Math.max(1, Math.min(e.width, e.height)), o = e.floating ? 1 : L(a), s = Ee[n], c = F(e.shadowLift ?? 0), l = e.floating ? Ae(i) : c > 0 ? ke(R(o), Ae(i), c) : R(o), u = e.preset?.startsWith("ios-");
 	if (t === "clear") {
 		let i = u && e.clearStyle === "system";
 		return {
@@ -1185,7 +1185,7 @@ function Jt(e = {}) {
 	h(r);
 	let i = E(), a = tt({ enabled: e.telemetry ?? !1 });
 	a.mark("liquid-glass:scene");
-	let o = Wt("(prefers-color-scheme: dark)"), s = Wt("(prefers-reduced-motion: reduce)"), c = Wt("(pointer: coarse)"), l = e.appearance ?? "auto", u = e.material ?? "regular", d = e.preset, f = e.tintAmount, p = e.clearStyle, m = e.backdrop, g = e.adaptive ?? !0, _ = e.specular ?? !1, v = (e) => e.options.specular ?? _, D = () => l === "auto" ? o.matches ? "dark" : "light" : l, O = (e) => e.options.appearance ?? D(), k = (e) => e.options.adaptive ?? g, A = (e) => (e.options.material ?? u) === "regular" && e.options.appearance === null && e.options.tint === null && e.options.body && se(e.size.width, e.size.height, e.options.floating), te = 0, j = (e) => {
+	let o = Wt("(prefers-color-scheme: dark)"), s = Wt("(prefers-reduced-motion: reduce)"), c = Wt("(pointer: coarse)"), l = e.appearance ?? "auto", u = e.material ?? "regular", d = e.preset, f = e.tintAmount, p = e.clearStyle, m = e.backdrop, g = e.adaptive ?? !0, _ = e.specular ?? !1, v = (e) => e.options.specular ?? _, D = () => l === "auto" ? o.matches ? "dark" : "light" : l, O = (e) => e.options.appearance ?? D(), k = (e) => e.options.adaptive ?? g, A = (e) => (e.options.material ?? u) === "regular" && e.options.appearance === null && e.options.tint === null && e.options.body && (d === "ios-auto" || se(e.size.width, e.size.height, e.options.floating)), te = 0, j = (e) => {
 		let t = e.options.tint, n = e.tintCache;
 		if (!t) return n.raw !== null && (n.raw = null, n.dynamic = !1, n.rgba = null, n.tone = null), n;
 		if (n.raw === t && (!n.dynamic || n.frame === te)) return n;
@@ -1195,6 +1195,7 @@ function Jt(e = {}) {
 		kind: e.options.material ?? u,
 		appearance: O(e),
 		flips: A(e),
+		automatic: d === "ios-auto",
 		toolbar: e.element.dataset.lgTrack === "toolbar",
 		tintTone: j(e).tone
 	}), ne = null, re = (e = !1) => {
@@ -1237,7 +1238,7 @@ function Jt(e = {}) {
 		t.length = 0;
 		for (let n of N.values()) {
 			let { body: r, floating: i } = n.options;
-			!n.visible || !r || i || !k(n) || e(n) || n.screen.width <= 0 || n.screen.height <= 0 || t.push(n);
+			!n.visible || !r || i || !k(n) || e(n) || d === "ios-auto" && (n.options.appearance || n.options.tint) || n.screen.width <= 0 || n.screen.height <= 0 || t.push(n);
 		}
 		if (ue.clear(), t.length < 2) {
 			t.length = 0;
@@ -1586,7 +1587,7 @@ function Jt(e = {}) {
 				floating: o,
 				tintAmount: f,
 				shadowLift: l
-			}), _ = x ? ye(u("light"), u("dark"), g) : u(n), S = be(_, b, v, h ? y : void 0, e.element.dataset.lgTrack === "toolbar" && !!e.options.body && n === "light");
+			}), _ = x ? ye(u("light"), u("dark"), g) : u(n), S = be(_, b, v, h ? y : void 0, e.element.dataset.lgTrack === "toolbar" && !!e.options.body && (n === "light" || d === "ios-auto"));
 			e.material = m ? {
 				...S,
 				shadow: null
@@ -2111,7 +2112,7 @@ function Jt(e = {}) {
 			}
 		}
 	};
-	return W.wake(), Kt ? ct(Kt.createRenderClient, Kt.createCapture) : Promise.all([import("./client-DepQcuER.js"), import("./capture-HPzVpKBU.js")]).then(([e, t]) => {
+	return W.wake(), Kt ? ct(Kt.createRenderClient, Kt.createCapture) : Promise.all([import("./client-CEQW0X51.js"), import("./capture-HPzVpKBU.js")]).then(([e, t]) => {
 		qt(e.createRenderClient, t.createCapture), ct(e.createRenderClient, t.createCapture);
 	}, (e) => yn(`The glass engine failed to load: ${e instanceof Error ? e.message : String(e)}`)), $;
 }

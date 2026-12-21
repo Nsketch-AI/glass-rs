@@ -557,6 +557,22 @@ footer span {
     padding-left: 6px;
   }
 }
+@media (max-width: 460px) {
+  .style-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .style-row .choices {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+  .style-row .ui:not(.reset) {
+    flex: 1;
+    white-space: nowrap;
+    padding: 0 3px;
+  }
+}
 @media (max-width: 400px) {
   .backdrops .dot {
     width: 15px;
@@ -609,17 +625,19 @@ footer span {
     font-size: 11px;
   }
 }
+.stage[data-lg-preset="ios-auto"] [data-lg-tone="light"],
 .stage[data-lg-preset="ios-light"] :where([data-lg-button], [data-lg-surface]) {
   --stage-ink: #000;
   --stage-dim: #18181ebd;
   color: var(--stage-ink);
 }
+.stage[data-lg-preset="ios-auto"] [data-lg-tone="dark"],
 .stage[data-lg-preset="ios-dark"] :where([data-lg-button], [data-lg-surface]) {
   --stage-ink: white;
   --stage-dim: #ffffffc0;
   color: var(--stage-ink);
 }
-.stage:is([data-lg-preset="ios-light"], [data-lg-preset="ios-dark"])
+.stage[data-lg-preset^="ios-"]
   [data-lg-segmented][aria-label="Period"] {
   width: min(240px, 100%);
 }

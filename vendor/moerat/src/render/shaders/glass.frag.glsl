@@ -1102,6 +1102,11 @@ vec4 screenOver(vec4 ground, vec3 rgb, float a) {
 
 vec4 pickerAt(vec2 p) {
   float bar = shapeDistanceOnly(0, p);
+  float light = 1.0 - uOptics.x;
+  float toolbar = light * smoothstep(18.0, 23.0, uBox[0].w);
+  // The toolbar's smoothed dimming value also tracks how much
+  // contrast the contour needs against its backdrop.
+  float brightRail = toolbar * (1.0 - smoothstep(0.0, 0.12, uParams.y));
   float selected;
   vec4 result = pillsAt(p, selected);
   float d = 1e5;
@@ -1126,29 +1131,53 @@ vec4 pickerAt(vec2 p) {
     float shade = (1.0 - coverage(d)) * (1.0 - smoothstep(0.0, band, d));
     // On a bright track the contact shadow sits below the raised lens.
     float ambient = mix(0.045 + 0.035 * n.y, 0.10, uOptics.x);
-    result = screenOver(result, vec3(0.0), ambient * shade * uShape[1].x);
+    result = screenOver(result, vec3(0.0), ambient * shade * uShape[1].x * (1.0 - 0.58 * brightRail));
   }
 
   // The lifted lens bends both horizontal lips of the track into the
   // selector. The exposed strip follows the sharp video, even during a drag.
+  // On press the entire toolbar brightens, including the area outside
+  // the moving lens. Use lift before coverage to keep this one continuous wash.
+  if (toolbar > 0.0 && uLensEnd == 2) {
+    float press = uShape[1].x * uShape[1].z;
+    result = screenOver(result, mix(vec3(1.0, 0.99, 0.96), vec3(1.0), brightRail),
+                        toolbar * press * (0.15 + 0.065 * brightRail) * coverage(bar));
+  }
   float across = clamp(1.0 + d / (band + 0.001), 0.0, 1.0);
   float shoulder = smoothstep(0.0, 1.0, across) * lift;
   // Carry the rounded end of the track through the same ray as its lips.
   // Limit the extra distance evaluation to the curved parts of the track.
   float bent = bar + band * (0.36 * lift - 0.25 * shoulder * abs(n.x));
   float cap = abs(p.x - uBox[0].x) - (uBox[0].z - uBox[0].w);
-  if (lift > 0.0 && cap > -band) {
+  if (uOptics.x > 0.0 && lift > 0.0 && cap > -band) {
     vec2 ray = p - n * (band * 0.51 * shoulder);
     // Fade the flat rail into the curved ray to avoid a seam at either end.
     bent = mix(bent, shapeDistanceOnly(0, ray) + 0.36 * band * lift,
                smoothstep(-band, 0.0, cap));
   }
-  float reveal = smoothstep(-1.2, 1.2, bent) * lift;
+  // A light lens exposes a continuous strip of video around the end
+  // cap. The cap curves inward with the horizontal lips.
+  float tuck = (0.36 - 0.10 * toolbar) * band * lift;
+  bent = mix(bent, bar + tuck, light);
+  float bevelWidth = mix(max(0.38, uPixel), 1.2, uOptics.x);
+  float reveal = smoothstep(-bevelWidth, bevelWidth, bent);
   float hair = max(0.30, uPixel * 0.78);
   float vertical = clamp(abs(p.y - uBox[0].y) / max(uBox[0].w, 1.0), 0.0, 1.0);
-  if (reveal > 0.0) {
+  // At the two shoulders the wavelengths cross the frosted boundary
+  // at slightly different depths. A white backing behind white glass
+  // produces no colored stripe. Only read video inside the lifted bevel.
+  float split = light * abs(n.x * n.y) * shoulder * band * 0.32;
+  if (lift > 0.0 && bent > -bevelWidth - split) {
     vec2 at = image + n * (band * (0.8 - 1.38 * shoulder));
-    result = screenOver(result, sharpAt(at), reveal * (0.84 + 0.16 * shoulder));
+    vec3 video = sharpAt(at);
+    if (split > 0.0 && abs(bent) < bevelWidth + split) {
+      vec3 through = smoothstep(vec3(-bevelWidth), vec3(bevelWidth),
+                               bent + vec3(-split, 0.0, split) * sign(n.y));
+      reveal = max(through.r, through.b);
+      vec3 face = mix(video, vec3(1.0), 0.54);
+      video = mix(face, video, through / max(reveal, 1e-4));
+    }
+    result = screenOver(result, video, reveal * lift * mix(0.84 + 0.16 * shoulder, 1.0, light));
   }
   // The rail has a narrow inner highlight and a dark exterior side wall.
   float lip = coverage(bent) * (0.23 * (1.0 - smoothstep(0.0, 1.2, -bent))
@@ -1158,20 +1187,29 @@ vec4 pickerAt(vec2 p) {
   if (abs(bar + 0.8) < 1.2 && lift < 1.0) {
     vec2 inward = shapeField(0, p).n * (2.4 + 10.0 * lip);
     float bend = (1.0 - smoothstep(0.0, 1.2, abs(bar + 0.8))) * (1.0 - lift);
-    result = screenOver(result, sharpAt(p - inward), bend * 0.22);
+    result = screenOver(result, sharpAt(p - inward), bend * mix(0.05, 0.22, uOptics.x));
   }
-  float rimInk = mix(mix(0.35, 0.11, vertical), mix(0.64, 0.028, vertical), uOptics.x);
+  float rimInk = mix(mix(0.43, 0.045, vertical), mix(0.64, 0.028, vertical), uOptics.x);
   result = screenOver(result, vec3(0.0), outline * rimInk);
-  result = screenOver(result, vec3(1.0), lip * vertical * mix(1.2, 1.0, uOptics.x));
+  result = screenOver(result, vec3(1.0), lip * vertical * mix(1.65, 1.0, uOptics.x) * (1.0 - light * lift));
 
   // Restrict the spectral catchlight to the intersection of the raised rim
   // and the track. Sampling displaced red and blue video here causes a
   // flare unrelated to the actual edge when a bright frame passes behind.
   if (shoulder > 0.0 && abs(bent) < 2.0) {
-    float split = abs(n.x * n.y) * sqrt(shoulder);
+    float catchlight = abs(n.x * n.y) * sqrt(shoulder);
     float fringe = 1.0 - smoothstep(0.0, 1.88, abs(bent));
-    vec3 light = mix(vec3(0.95,0.59,0.12), vec3(0.10,0.43,0.94), smoothstep(-0.47,0.47,bent));
-    result = screenOver(result, light, split * fringe * mix(0.58, 1.0, uOptics.x));
+    vec3 glintColor = mix(vec3(0.95,0.59,0.12), vec3(0.10,0.43,0.94), smoothstep(-0.47,0.47,bent));
+    result = screenOver(result, glintColor, catchlight * fringe * mix(0.25, 1.0, uOptics.x));
+  }
+
+  // The upper edge casts a soft shadow across the inside of the lens.
+  if (light > 0.0 && lift > 0.0) {
+    float inner = smoothstep(0.18, 0.82, across) * lift * clamp(-n.y, 0.0, 1.0);
+    // In the taller toolbar the shadow reaches below the inner lip.
+    float depth = 1.0 - smoothstep(0.0, 0.70, abs(across - 0.42));
+    float shade = depth * lift * max(-n.y, 0.0) * 0.068;
+    result = screenOver(result, vec3(0.0), mix(light * inner * 0.085 * coverage(bent), shade, toolbar));
   }
 
   if (uLabeled > 0 && bar < 0.0) {
@@ -1182,12 +1220,12 @@ vec4 pickerAt(vec2 p) {
     // subpixel coverage crossfade separate from this optical path.
     float turn = mix(across, smoothstep(0.0, 1.0, across), 0.55) * abs(n.x);
     turn *= cover > 0.0 ? uShape[1].x : 0.0;
-    float bevel = smoothstep(0.66, 1.0, across) * abs(n.x);
-    vec2 at = cover > 0.0 ? mix(image - n * (turn * band * 0.69), p, bevel) : p;
+    float bevel = smoothstep(0.66 + 0.22 * light, 1.0, across) * abs(n.x);
+    vec2 at = cover > 0.0 ? mix(image - n * (turn * band * (0.69 + 0.11 * light)), p, bevel) : p;
     vec2 uv = at * uLabelMap.xy + uLabelMap.zw;
     vec4 label = textureLod(uLabels, uv, 0.0);
     if (turn > 0.001) {
-      vec2 offset = vec2(n.x * (0.49 + 0.43 * bevel), n.y * 0.65 + 1.10) * turn * uLabelMap.xy;
+      vec2 offset = vec2(n.x * (0.49 + 0.43 * bevel), n.y * 0.65 + 1.10) * (1.0 + 0.30 * light) * turn * uLabelMap.xy;
       vec4 red = textureLod(uLabels, uv - offset, 0.0);
       vec4 blue = textureLod(uLabels, uv + offset, 0.0);
       vec3 mask = vec3(red.a, label.a, blue.a);
@@ -1204,7 +1242,7 @@ vec4 pickerAt(vec2 p) {
       }
       rgb += (opacity - mask) * (1.0 - uOptics.x);
       // Spread the refracted stroke over the footprint of the ray.
-      label = mix(diffuse, vec4(rgb, opacity), 0.56) * (1.0 - 0.20 * turn);
+      label = mix(diffuse, vec4(rgb, opacity), 0.56) * (1.0 - (0.20 + 0.16 * light) * turn);
     } else if (uLabeled == 2) {
       label.rgb = mix(label.rgb, uSelectionColor.rgb * label.a, selected * uSelectionColor.a);
     }
@@ -1226,12 +1264,16 @@ vec4 pickerAt(vec2 p) {
     float contour = 1.0 - smoothstep(0.0, 1.80 * hair, abs(d));
     float glint = 1.0 - smoothstep(0.0, 1.45 * hair, abs(d + 1.55 * hair));
     float side = abs(n.x);
-    float darken = mix(mix(0.21, 0.33, side), mix(0.25, 0.42, side), uOptics.x);
-    result = screenOver(result, vec3(0.0), strength * contour * darken);
+    // Over bare video the silhouette has a dark outside and a brighter
+    // inside. Fade the outside line with lift as it lands on the track.
+    float exposed = light * smoothstep(-0.6, 1.0, bar) * uShape[1].x;
+    float darken = mix(mix(0.18, 0.27, side), mix(0.25, 0.42, side), uOptics.x)
+                 + exposed * (0.15 + 0.18 * side);
+    result = screenOver(result, vec3(0.0), strength * contour * darken * (1.0 - 0.52 * brightRail));
     // A thin spectral line follows the tangent. Keep the curved corners
     // dark even when a bright video frame passes underneath.
     vec3 highlight = mix(vec3(1.0, 0.85, 0.57), vec3(0.44, 0.72, 1.0), n.y * 0.5 + 0.5);
-    float reflection = 0.11 + 0.095 * abs(n.x * n.y) + 0.04 * side;
+    float reflection = 0.11 + 0.095 * abs(n.x * n.y) + 0.04 * side + light * (0.12 - 0.08 * side) - 0.10 * exposed * side;
     result = screenOver(result, highlight, strength * glint * reflection);
   }
   return result;

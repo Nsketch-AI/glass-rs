@@ -149,10 +149,13 @@ export function GlassSegmented({
   const tabBar = "data-lg-tabbar" in props;
   const parentScene = useContext(SceneContext);
   const preset = parentScene?.preset;
-  const ios = (preset === "ios-dark" || preset === "ios-light") && !tabBar;
+  const automatic = preset === "ios-auto";
+  const ios = !!preset?.startsWith("ios-") && !tabBar;
   // The scene is reconfigured in a layout effect. Read the new preset
   // directly so a style switch cannot keep the previous track color.
-  const lightPreset = appearance ? appearance === "light" : preset === "ios-light";
+  const lightPreset = appearance ? appearance === "light" : automatic
+    ? (parentScene?.fallback ?? scene?.appearance) === "light"
+    : preset === "ios-light";
   const strip = useRef<HTMLDivElement>(null);
   // Scrolled labels can move outside the cached texture. Keep those in the DOM.
   const labelsInGlass = drawLabels ?? !(ios && scrollable);
@@ -188,8 +191,9 @@ export function GlassSegmented({
   });
   const toolbar = ios && floatingControl && track === "toolbar" && !scrollable;
   const trackStyleName = track === "toolbar" && !toolbar ? "glass" : track;
-  const tone = useGlassTone(toolbar ? surface : null);
-  const light = toolbar && tone ? tone === "light" : lightPreset;
+  const followsTone = toolbar || automatic;
+  const tone = useGlassTone(followsTone ? surface : null);
+  const light = followsTone && tone ? tone === "light" : lightPreset;
   const recessed = toolbar || (ios && floatingControl && trackStyleName === "glass" && light);
   const grow = toolbar && props.style?.scale === undefined;
   const mergedRef = useMergedRef<HTMLDivElement>(surfaceRef, ref);
@@ -228,7 +232,7 @@ export function GlassSegmented({
         // No explicit tint lets the bar shader choose its darkening pill
         // in both appearances. The neutral picker needs a separate fill.
         pillTint: !recessed && (selectionStyle ? selectionStyle === "neutral" : ios)
-          ? ((ios ? light : (appearance ?? scene?.appearance) === "light") ? lightPill : darkPill)
+          ? ((ios || automatic ? light : (appearance ?? scene?.appearance) === "light") ? lightPill : darkPill)
           : undefined,
         nativeTrack,
         tabBar,

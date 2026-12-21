@@ -46,11 +46,29 @@ function linkedValues(entry: Entry): Values {
   return values.selection && selection ? { ...values, selection } : values;
 }
 
-function componentLink(entry: Entry, selection?: string) {
-  const path = "/liquid-glass/" + entry.id;
-  return selection && entry.controls.some((c) => c.key === "selection")
-    ? path + "?selection=" + selection
-    : path;
+const styles = {
+  "iOS dark": "ios-dark",
+  "iOS light": "ios-light",
+  "iOS Auto": "ios-auto",
+  Moerat: "moerat",
+} as const;
+const styleFromUrl = () => {
+  const key = new URLSearchParams(location.search).get("style");
+  return key === "auto"
+    ? "iOS Auto"
+    : key === "light"
+      ? "iOS light"
+      : key === "moerat"
+        ? "Moerat"
+        : "iOS dark";
+};
+
+function componentLink(entry: Entry, automatic: boolean, selection?: string) {
+  const params = new URLSearchParams();
+  if (automatic) params.set("style", "auto");
+  if (selection && entry.controls.some((c) => c.key === "selection"))
+    params.set("selection", selection);
+  return "/liquid-glass/" + entry.id + (params.size ? "?" + params : "");
 }
 
 const swatches = [
@@ -142,28 +160,27 @@ function App() {
       ? { ...linkedValues(entry), layout: "feed" }
       : linkedValues(entry),
   );
+  const [style, setStyle] = useState<keyof typeof styles>(styleFromUrl);
+  const preset = styles[style];
+  const automatic = preset === "ios-auto";
+  const ios = preset !== "moerat";
   const selection = selectionStyle(values.selection);
   const systemClear = values.clearStyle === "system";
   useEffect(() => {
     const url = new URL(location.href);
+    if (automatic) url.searchParams.set("style", "auto");
+    else if (url.searchParams.has("style")) {
+      if (preset === "ios-dark") url.searchParams.delete("style");
+      else url.searchParams.set("style", preset.replace("ios-", ""));
+    }
     if (systemClear) url.searchParams.set("clear", "system");
     else url.searchParams.delete("clear");
     if (selection) url.searchParams.set("selection", selection);
     else url.searchParams.delete("selection");
     if (url.href !== location.href)
       history.replaceState(history.state, "", url);
-  }, [selection, systemClear]);
+  }, [selection, systemClear, automatic, preset]);
   const [grid, setGrid] = useState(__HAS_GRID__ && test === "grid");
-  const [style, setStyle] = useState(
-    query.get("style") === "light"
-      ? "iOS light"
-      : query.get("style") === "moerat"
-        ? "Moerat"
-        : "iOS dark",
-  );
-  const ios = style !== "Moerat";
-  const preset =
-    style === "iOS light" ? "ios-light" : ios ? "ios-dark" : "moerat";
   const [amount, setAmount] = useState(() => {
     const value = query.get("tint");
     if (value === "clear") return 0;
@@ -205,7 +222,10 @@ function App() {
   };
   useEffect(() => {
     preloadGlass().then((ok) => setEngine(ok ? "Rust / WASM" : "JS fallback"));
-    const back = () => navigate(current());
+    const back = () => {
+      setStyle(styleFromUrl());
+      navigate(current());
+    };
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   }, []);
@@ -223,8 +243,9 @@ function App() {
     [clip],
   );
   const videoMode = bg === "video";
-  const appearance =
-    preset === "ios-light"
+  const appearance = automatic
+    ? "auto"
+    : preset === "ios-light"
       ? "light"
       : ios
         ? "dark"
@@ -255,7 +276,7 @@ function App() {
             <a
               key={e.id}
               aria-current={entry === e ? "page" : undefined}
-              href={componentLink(e, selection)}
+              href={componentLink(e, automatic, selection)}
               onClick={(ev) => {
                 if (
                   ev.button ||
@@ -471,7 +492,8 @@ function App() {
             adaptive={
               entry.id === "materials"
                 ? values.adaptive === "on"
-                : !ios ||
+                : automatic ||
+                  !ios ||
                   (preset === "ios-light" &&
                     values.layout === "photos" &&
                     values.floating === "on" &&
@@ -541,13 +563,13 @@ function App() {
           </p>
         )}
         <div className="settings">
-          <div className="row">
+          <div className="row style-row">
             <span>Style</span>
             <Choices
               label="Style"
-              options={["iOS dark", "iOS light", "Moerat"]}
+              options={Object.keys(styles)}
               value={style}
-              change={setStyle}
+              change={(v) => setStyle(v as keyof typeof styles)}
             />
             <button
               className="ui reset"

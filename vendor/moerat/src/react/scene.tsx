@@ -1,7 +1,7 @@
 import { preloadGlass } from "../../../../react/motion";
 import { useInsertionEffect, useMemo, useRef, useState } from "react";
 import type { ComponentPropsWithRef } from "react";
-import type { TintAmount } from "../core/material";
+import type { GlassPreset, TintAmount } from "../core/material";
 import type { Appearance, MaterialKind } from "../protocol";
 import type { GlassScene as Scene } from "../scene/scene";
 import { injectStyles } from "../scene/styles";
@@ -17,8 +17,8 @@ export interface GlassSceneProps extends ComponentPropsWithRef<"div"> {
    * `captureRoot` wins when both are given.
    */
   captureClosest?: string;
-  /** Opt in to light or dark iOS-style Nsketch controls. Omit for the original Moerat styling. */
-  preset?: "ios-dark" | "ios-light" | "moerat";
+  /** Use ios-auto for background-driven light and dark glass. Omit for Moerat. */
+  preset?: GlassPreset;
   /** Default material for surfaces. Default: "regular". */
   material?: MaterialKind;
   /** Default: follows `prefers-color-scheme`. */
@@ -36,7 +36,7 @@ export interface GlassSceneProps extends ComponentPropsWithRef<"div"> {
   telemetry?: boolean;
   /**
    * Adapt glass to what is behind it (small regular glass flips light/dark, clear glass dims
-   * bright content, labels follow `data-lg-tone`). Default: true.
+   * bright content, labels follow `data-lg-tone`). Enabled by default for Moerat and ios-auto.
    */
   adaptive?: boolean;
   /** Highlights that follow the pointer (or device tilt) on every surface. Default: false. */
@@ -120,7 +120,7 @@ export function GlassScene({
   clearStyle = "transparent",
   backdrop,
   telemetry = false,
-  adaptive = preset === "moerat",
+  adaptive = preset === "moerat" || preset === "ios-auto",
   specular = false,
   children,
   ref,

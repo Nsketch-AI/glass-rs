@@ -3,7 +3,15 @@
 import { spawn, execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { once } from "node:events";
+// -toolbar YES has the web panel above the native bottom bar. Crop both
+// around the rail center at 3 pixels/pt, native first for both layouts.
+const toolbar = process.argv.includes("--toolbar");
 const file = process.argv[2];
+const [nativeY, webY] = toolbar ? [2714, 445] : [938, 1967];
+// The bottom bar sits 154 px above the screen edge. Leave enough
+// room below it so ffmpeg never silently shifts a crop back on screen.
+const center = toolbar ? 86 : 80;
+const above = center * 1.5;
 if (!file)
   throw new Error(
     "Pass a simulator MP4 captured with the trace marker enabled",
@@ -36,7 +44,7 @@ const ff = spawn(
     "-i",
     file,
     "-filter_complex",
-    "format=yuv444p,split[a][b];[a]crop=960:282:180:818[A];[b]crop=960:282:180:1847[B];[A][B]vstack,scale=640:376,settb=1/60,setpts=N",
+    `format=yuv444p,split[a][b];[a]crop=960:282:180:${nativeY - above}[A];[b]crop=960:282:180:${webY - above}[B];[A][B]vstack,scale=640:376,settb=1/60,setpts=N`,
     "-enc_time_base",
     "1:60",
     "-fps_mode",
@@ -56,7 +64,7 @@ const half = 640 * 188 * 3,
 function markerX(frame, offset) {
   let xsum = 0,
     n = 0;
-  for (let y = 164; y < 179; y++)
+  for (let y = center + 84; y < center + 99; y++)
     for (let x = 0; x < 640; x++) {
       let i = offset + (y * 640 + x) * 3;
       if (frame[i] > 175 && frame[i + 1] < 95 && frame[i + 2] > 175) {
@@ -73,17 +81,20 @@ function measure(frame) {
     rim = 0,
     bg = 0,
     inside = 0;
-  for (let y = 4; y < 156; y++) {
-    const dy = Math.abs(y - 80);
-    if (dy > 48 && dy < 62) continue;
+  const centerEnd = toolbar ? 38 : 24;
+  const edgeEnd = toolbar ? 62 : 48;
+  const backgroundStart = toolbar ? 70 : 62;
+  for (let y = center - 76; y < center + 76; y++) {
+    const dy = Math.abs(y - center);
+    if (dy > edgeEnd && dy < backgroundStart) continue;
     let error = 0;
     for (let i = (y * 640 + 40) * 3; i < (y * 640 + 600) * 3; i++)
       error += Math.abs(frame[i] - frame[i + half]);
     error /= 560 * 3;
-    if (dy >= 62) bg += error;
+    if (dy >= backgroundStart) bg += error;
     else {
       total += error;
-      if (dy >= 24) rim += error;
+      if (dy >= centerEnd) rim += error;
       else inside += error;
     }
   }
@@ -92,10 +103,10 @@ function measure(frame) {
     t: times[rows.length],
     touch: markerX(frame, 0),
     web: markerX(frame, half),
-    bg: bg / 29,
-    mae: total / 97,
-    rim: rim / 50,
-    inside: inside / 47,
+    bg: bg / (153 - 2 * backgroundStart),
+    mae: total / (2 * edgeEnd + 1),
+    rim: rim / (2 * (edgeEnd - centerEnd + 1)),
+    inside: inside / (2 * centerEnd - 1),
   });
 }
 let offset = 0;
@@ -121,8 +132,8 @@ for (let row of rows) {
   else prev.end = row.t;
 }
 runs = runs.filter((r) => r.end - r.start > 0.18);
-if (runs.length !== 3)
-  throw new Error("Expected three drags, found " + JSON.stringify(runs));
+if (runs.length !== (toolbar ? 2 : 3))
+  throw new Error("Unexpected drag count " + JSON.stringify(runs));
 let csv =
   "frame,seconds,touch_x_pt,web_touch_x_pt,gesture,phase,background_mae,control_mae,rim_band_mae,center_mae\n";
 for (const r of rows) {
@@ -202,10 +213,10 @@ execFileSync("ffmpeg", [
   "-filter_complex",
   "select='" +
     select.map((i) => "eq(n," + i + ")").join("+") +
-    "',format=yuv444p,split[a][b];[a]crop=960:180:180:848[A];[b]crop=960:180:180:1877[B];[A][B]hstack,scale=1536:144,tile=1x" +
+    `',format=yuv444p,split[a][b];[a]crop=960:216:180:${nativeY - 108}[A];[b]crop=960:216:180:${webY - 108}[B];[A][B]hstack,scale=1536:172,tile=1x` +
     select.length +
     ":padding=3",
   "-frames:v",
   "1",
-  stem + ".png",
+  stem + (toolbar ? "-samples.png" : ".png"),
 ]);

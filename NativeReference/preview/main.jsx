@@ -176,10 +176,10 @@ function Scene(props) {
   return (
     <GlassScene
       className="scene"
-      preset={"ios-" + theme}
+      preset={props.automaticGlass ? "ios-auto" : "ios-" + theme}
       appearance={theme}
       clearStyle={props.transparentClear ? "transparent" : "system"}
-      adaptive={props.kind === "Toolbar"}
+      adaptive={props.automaticGlass || props.kind === "Toolbar"}
       tintAmount={props.amount}
       style={{ background, color: theme === "dark" ? "white" : "black" }}
     >
@@ -250,13 +250,15 @@ function report() {
     : document.querySelector("[data-lg-fallback]")
       ? "Fallback"
       : "Ready";
-  const status = (rust ? "Rust / WebKit" : "JS / WebKit") + "  ·  " + state;
+  const auto = surface?.closest('[data-lg-preset="ios-auto"]');
+  const status = (rust ? "Rust / WebKit" : "JS / WebKit") + "  ·  " + state +
+    (auto && surface.dataset.lgTone ? " · Auto " + surface.dataset.lgTone : "");
   if (last !== status) send({ status: (last = status) });
 }
 new MutationObserver(report).observe(document.getElementById("root"), {
   subtree: true,
   childList: true,
   attributes: true,
-  attributeFilter: ["data-lg-entered", "data-lg-fallback"],
+  attributeFilter: ["data-lg-entered", "data-lg-fallback", "data-lg-tone", "data-lg-preset"],
 });
 send({ ready: true });

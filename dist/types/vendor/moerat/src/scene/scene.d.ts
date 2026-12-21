@@ -8,12 +8,12 @@
  * after posting.
  */
 import type { Appearance, MaterialKind, PreparedMotion, Radii, Shape } from "../protocol.js";
-import type { TintAmount } from "../core/material.js";
+import type { GlassPreset, TintAmount } from "../core/material.js";
 import type { RadiusSpec } from "../core/geometry.js";
 import type { DragPad, DragPadHandlers } from "./ios/drag-pad.js";
 import type { Telemetry } from "./telemetry.js";
 export interface GlassSceneOptions {
-    readonly preset?: "ios-dark" | "ios-light" | "moerat";
+    readonly preset?: GlassPreset;
     /** The element whose content glass refracts. Default: `document.body`. */
     readonly root?: HTMLElement;
     /** Default material for surfaces. Default: "regular". */

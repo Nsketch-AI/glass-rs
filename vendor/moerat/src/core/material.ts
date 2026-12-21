@@ -19,8 +19,10 @@ import type { Appearance, BoxShadow, Material, MaterialKind, Rgba } from "../pro
  *
  * Clear glass is the same glass without frost and without tone: sharp, refracting, lit.
  */
+export type GlassPreset = "ios-dark" | "ios-light" | "ios-auto" | "moerat";
+
 export interface MaterialOptions {
-  readonly preset?: "ios-dark" | "ios-light" | "moerat";
+  readonly preset?: GlassPreset;
   readonly kind: MaterialKind;
   readonly appearance: Appearance;
   /** Border box size, CSS px. */
@@ -105,7 +107,7 @@ export function resolveMaterial(options: MaterialOptions): Material {
       ? mixShadow(restingShadow(panel), floatingShadow(dark), lifted)
       : restingShadow(panel);
 
-  const ios = options.preset === "ios-dark" || options.preset === "ios-light";
+  const ios = options.preset?.startsWith("ios-");
   if (kind === "clear") {
     // SwiftUI's Clear raises black by 32/255 on the reference simulator,
     // even at zero system tint. Transparent keeps the backdrop's black point.

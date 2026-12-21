@@ -36,7 +36,7 @@ import {
   tintTone,
 } from "../core/adapt";
 import { materialReach, resolveMaterial } from "../core/material";
-import type { TintAmount } from "../core/material";
+import type { GlassPreset, TintAmount } from "../core/material";
 import type { RadiusSpec } from "../core/geometry";
 import { capsuleRadii, fromDomRect, resolveRadii } from "../core/geometry";
 import type { RenderClient } from "../render/client";
@@ -69,7 +69,7 @@ import { RESTING_ANGLE, approachAngle, lightAngle, subscribeLight } from "./ligh
 import type { Telemetry } from "./telemetry";
 
 export interface GlassSceneOptions {
-  readonly preset?: "ios-dark" | "ios-light" | "moerat";
+  readonly preset?: GlassPreset;
   /** The element whose content glass refracts. Default: `document.body`. */
   readonly root?: HTMLElement;
   /** Default material for surfaces. Default: "regular". */
@@ -539,7 +539,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     record.options.appearance === null &&
     record.options.tint === null &&
     record.options.body &&
-    isSmall(record.size.width, record.size.height, record.options.floating);
+    (preset === "ios-auto" || isSmall(record.size.width, record.size.height, record.options.floating));
   /** Frame counter for dynamic tint caching (re-resolved at most once per frame per surface). */
   let tintFrame = 0;
   const resolvedTintOf = (
@@ -574,6 +574,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     kind: record.options.material ?? material,
     appearance: lookOf(record),
     flips: flipsOf(record),
+    automatic: preset === "ios-auto",
     toolbar: record.element.dataset.lgTrack === "toolbar",
     tintTone: resolvedTintOf(record).tone,
   });
@@ -654,6 +655,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     for (const record of surfaces.values()) {
       const { body, floating } = record.options;
       if (!record.visible || !body || floating || !adaptsOf(record) || parentOf(record)) continue;
+      // A pinned or tinted neighbor must not set the tone for automatic glass.
+      if (preset === "ios-auto" && (record.options.appearance || record.options.tint)) continue;
       if (record.screen.width <= 0 || record.screen.height <= 0) continue;
       candidates.push(record);
     }
@@ -1444,7 +1447,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       const base = flipping ? mixMaterials(resolve("light"), resolve("dark"), mix) : resolve(look);
       const adapted = adaptMaterial(
         base, levels, tone, adapts ? labels : undefined,
-        record.element.dataset.lgTrack === "toolbar" && !!record.options.body && look === "light",
+        record.element.dataset.lgTrack === "toolbar" && !!record.options.body && (look === "light" || preset === "ios-auto"),
       );
       record.material = exiting ? { ...adapted, shadow: null } : adapted;
       record.materialKey = key;

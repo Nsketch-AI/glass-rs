@@ -8,7 +8,7 @@ import type * as EngineModule from "./engine.js";
 export type Engine = typeof EngineModule;
 export interface SceneContextValue {
     readonly tintAmount?: import("../core/material.js").TintAmount;
-    readonly preset?: "ios-dark" | "ios-light" | "moerat";
+    readonly preset?: import("../core/material.js").GlassPreset;
     /** Null until the engine has loaded. */
     readonly scene: GlassScene | null;
     /** The loaded engine, set together with `scene`. */

@@ -125,6 +125,9 @@ var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-p
   font-size:15px;font-weight:450;column-gap:8px;letter-spacing:-.3px;
   box-shadow:0 5px 12px rgb(0 0 0 / .045),inset 0 3px 9px rgb(0 0 0 / .035)
 }
+[data-lg-segmented][data-lg-track=toolbar][data-lg-ios=light]{
+  box-shadow:0 4px 10px rgb(0 0 0 / .022),inset 0 3px 11px rgb(0 0 0 / .016)
+}
 [data-lg-ios] [data-lg-segment]{padding-block:1px 0}
 [data-lg-ios] [data-lg-segment][data-selected]{font-weight:550;letter-spacing:.04px}
 [data-lg-track=toolbar][data-lg-ios] [data-lg-segment]{padding-block:0}
@@ -146,9 +149,9 @@ var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-p
 /* Selection ink and the pressed fill are independent of the track material.
    Use the same variable in the label texture, native DOM and fallback. */
 [data-lg-segmented][data-lg-selection=neutral]{--_lg-selection:#fff}
-[data-lg-segmented][data-lg-selection=neutral][data-lg-appearance=light]{--_lg-selection:#000}
+[data-lg-segmented][data-lg-selection=neutral]:is([data-lg-tone=light],[data-lg-appearance=light]:not([data-lg-tone])){--_lg-selection:#000}
 [data-lg-segmented][data-lg-selection=blue]{--_lg-selection:#0091ff}
-[data-lg-segmented][data-lg-selection=blue][data-lg-appearance=light]{--_lg-selection:#0066d3}
+[data-lg-segmented][data-lg-selection=blue]:is([data-lg-tone=light],[data-lg-appearance=light]:not([data-lg-tone])){--_lg-selection:#0066d3}
 [data-lg-track=toolbar][data-lg-ios][data-lg-selection=neutral]{--_lg-selection:var(--lg-segment-selected-color)}
 [data-lg-track=toolbar][data-lg-ios=dark][data-lg-selection=blue]{--_lg-selection:#0091ff}
 [data-lg-track=toolbar][data-lg-ios=light][data-lg-selection=blue]{--_lg-selection:#0066d3}
@@ -165,7 +168,7 @@ var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-p
   :where([data-lg-fallback] [data-lg-segment]:hover:not(:disabled,[data-selected])){background-color:rgb(0 0 0 / .05)}
   :where([data-lg-fallback][data-lg-appearance=dark] [data-lg-segment]:hover:not(:disabled,[data-selected])){background-color:rgb(255 255 255 / .08)}
 }
-:where([data-lg-preset="ios-light"],[data-lg-preset="ios-dark"]) [data-lg-switch]{
+:where([data-lg-preset^="ios-"]) [data-lg-switch]{
   --lg-switch-width:64px;--lg-switch-height:28px;--lg-switch-thumb-width:37px
 }
 :where([data-lg-switch]){
@@ -517,9 +520,16 @@ var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-p
 :where([data-lg-fallback]:is([data-lg-tone=dark],[data-lg-appearance=dark]:not([data-lg-tone])),[data-lg-group][data-lg-appearance=dark]:not([data-lg-entered]) [data-lg-button]){
   background-color:var(--lg-fallback-dark,rgb(44 44 46 / .82))
 }
+/* Automatic glass owns the ink even if the first reading agrees with
+   the OS appearance and the app page uses the opposite text color. */
+:where([data-lg-preset=ios-auto]) [data-lg-surface][data-lg-tone=light]:not([data-lg-labels]){color:var(--lg-label-light,#000)!important}
+:where([data-lg-preset=ios-auto]) [data-lg-surface][data-lg-tone=dark]:not([data-lg-labels]){color:var(--lg-label-dark,#fff)!important}
 [data-lg-surface][data-lg-appearance=dark][data-lg-tone=light]:not([data-lg-labels]){color:var(--lg-label-light,#000)!important}
 [data-lg-surface][data-lg-appearance=light][data-lg-tone=dark]:not([data-lg-labels]){color:var(--lg-label-dark,#fff)!important}
 [data-lg-surface][data-lg-fading]:not([data-lg-labels],[data-lg-lifted]){transition:color ${c}s cubic-bezier(.45,0,.55,1)!important}
+[data-lg-preset=ios-auto] [data-lg-surface][data-lg-backdrop][data-lg-fading]{
+  transition:background-color ${c}s ease,color ${c}s ease!important
+}
 }
 `, _ = /* @__PURE__ */ new WeakSet();
 function v(e = typeof document > "u" ? void 0 : document) {
@@ -733,11 +743,11 @@ function j(e, t, n, r) {
 	return o + (i[a + 1][r] - o) * (n * 4 - a);
 }
 function M(e, t, n, r, i = "picker") {
-	let a = typeof n == "number" && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : n === "clear" ? 0 : n === "tinted" ? 1 : .5, o = i === "toolbar" ? "glass" : i, s = j(e, o, a, 0), c = j(e, o, a, 1), l = 1 - (j(e, o, a, 2) - s) / 255, u = s / l, d = (c - s) / 128 / (1 - l), f = O(a, 5, 10, 16), p = i === "toolbar" && e ? O(a, 2.35, 2.15, 1.06) : o === "glass" ? O(a, 1.2, 1.03, .6) : e ? O(a, 1.6, 1.74, 1.04) : O(a, 1.33, 1.33, .87);
+	let a = typeof n == "number" && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : n === "clear" ? 0 : n === "tinted" ? 1 : .5, o = i === "toolbar" ? "glass" : i, s = j(e, o, a, 0), c = j(e, o, a, 1), l = i === "toolbar" && e, u = 1 - ((l ? 254 : j(e, o, a, 2)) - s) / 255, d = s / u, f = (c - s) / 128 / (1 - u), p = l ? O(a, 3, 4.5, 11) : e ? O(a, 4, 8, 15) : O(a, 5, 10, 16), m = l ? O(a, 2.55, 2.25, 1.15) : o === "glass" ? O(a, 1.2, 1.03, .6) : e ? O(a, 1.6, 1.74, 1.04) : O(a, 1.33, 1.33, .87);
 	return {
 		"--lg-track-tint": r ? `color-mix(in srgb, ${r} ${e ? 90 : 66}%, transparent)` : "transparent",
-		"--lg-track-fill": t ? `rgba(${u},${u},${u + (o === "glass" ? 0 : e ? 1 : 3) / l},${l})` : "rgba(120,120,128,.24)",
-		"--lg-track-filter": t ? `blur(${f}px) saturate(${p}) brightness(${d})` : "blur(8px)"
+		"--lg-track-fill": t ? `rgba(${d},${d},${d + (o === "glass" ? 0 : e ? 1 : 3) / u},${u})` : "rgba(120,120,128,.24)",
+		"--lg-track-filter": t ? `blur(${p}px) saturate(${m}) brightness(${f})` : "blur(8px)"
 	};
 }
 //#endregion

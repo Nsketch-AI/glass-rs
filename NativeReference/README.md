@@ -8,6 +8,7 @@ Open `GlassReference.xcodeproj` in Xcode 27 and run the GlassReference scheme on
 
 - Choose Segmented, Inline, Feed, Buttons, Surface, Clear, Switch or Slider from the title menu. Segmented and Feed use a native segmented Picker with a regular glass capsule. Inline uses the Picker by itself. The button reference uses interactive circles. Selection, toggle and slider values are shared across panels. Drag each panel separately to compare its movement.
 - Use the appearance button for dark or light and the palette for color tints. Strong tint increases color opacity from 25% to 70%.
+- Enable **Automatic SDK appearance** in the title menu or pass `-automaticGlass YES` to test brightness changes under glass. The WebKit status shows the current tone. For fixed light or dark comparisons, leave this off.
 - Use **SDK tint** to adjust how much background passes through regular glass. Tap the percentage to return to Default. The slider controls only the SDK. For the Apple panel use [Settings → Appearance → Liquid Glass](https://support.apple.com/en-euro/guide/iphone/iphd6804774e/27/ios/27) on the simulator. Match the two sliders manually. Clear is a separate material.
 - Choose the play swatch for live video. The pause button cues a frame at about one second and sends the decoded presentation timestamp to AVPlayer. The two decoders can drift during playback. Use the paused view for static measurements.
 - **Rust / WebKit · Live** means a surface has entered the renderer. Ready is normal for a switch or slider at rest. Discard any sample that shows Fallback.
@@ -15,6 +16,8 @@ Open `GlassReference.xcodeproj` in Xcode 27 and run the GlassReference scheme on
 ## Compare the floating light toolbar
 
 Launch with `-toolbar YES -bg white` or `-toolbar YES -bg video`. In this view the native picker occupies the actual bottom toolbar. The SDK runs above it. Drag the native picker to mirror its gesture in the SDK. The photo button toggles the backdrop and the reset button selects Months. Use the [Photos layout](https://glass.nsketch.ai/liquid-glass/segmented?layout=photos&style=light&bg=light) in the playground to try the SDK on its own.
+
+To measure this layout, launch with `-toolbar YES -theme light -bg video -still NO -automaticGlass NO -trace YES`. Record the simulator, drag Months to All, pause, then drag All to Years. Wait at least 300 ms before stopping. Run `node NativeReference/frames.mjs toolbar.mp4 --toolbar` with your recording. The 48 pt track needs its own screen coordinates and a rim band 19–31 pt from the center. The sample sheet puts Apple on the left and the SDK on the right. Check the bridge delays in the JSON before comparing timing. Launch with `-toolbar NO` to return to the main comparison.
 
 ## Rebuild from the SDK checkout
 
@@ -38,7 +41,7 @@ If using AXe, run `axe describe-ui --udid <simulator-udid>` after launch and let
 For a repeatable comparison, run `node NativeReference/prepare.mjs --continuous` before building the app. This optional mode requires ffmpeg. It joins six passes of the demo without re-encoding, avoiding independent loop seeks during the capture. With the default portrait 1320 × 2868 iPhone 17 Pro Max layout, run the commands below. Repeat with `-theme light` and a new filename.
 
 ```sh
-xcrun simctl launch --terminate-running-process booted ai.nsketch.GlassReference -kind Segmented -theme dark -bg video -still NO -paired YES -trace YES
+xcrun simctl launch --terminate-running-process booted ai.nsketch.GlassReference -toolbar NO -kind Segmented -theme dark -bg video -still NO -paired YES -trace YES
 xcrun simctl io booted recordVideo --codec=h264 dark.mp4
 # Drag Week to Month, then quickly to Day, then past Month. Pause between drags.
 # Stop recording with Ctrl+C.

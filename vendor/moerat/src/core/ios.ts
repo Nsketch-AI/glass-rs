@@ -83,14 +83,17 @@ export function trackStyle(
   const track = style === "toolbar" ? "glass" : style;
   const black = trackTone(light, track, t, 0);
   const gray = trackTone(light, track, t, 1);
-  const white = trackTone(light, track, t, 2);
+  const toolbar = style === "toolbar" && light;
+  const white = toolbar ? 254 : trackTone(light, track, t, 2);
   const alpha = 1 - (white - black) / 255;
   const fill = black / alpha;
   const brightness = (gray - black) / 128 / (1 - alpha);
-  const blur = sample(t, 5, 10, 16);
+  // The light toolbar transmits moving detail even at the default tint.
+  const blur = toolbar ? sample(t, 3, 4.5, 11) :
+    light ? sample(t, 4, 8, 15) : sample(t, 5, 10, 16);
   // The light bottom toolbar keeps saturated colors through the frost.
-  const chroma = style === "toolbar" && light
-    ? sample(t, 2.35, 2.15, 1.06)
+  const chroma = toolbar
+    ? sample(t, 2.55, 2.25, 1.15)
     : track === "glass"
     ? sample(t, 1.20, 1.03, 0.60)
     : light ? sample(t, 1.60, 1.74, 1.04) : sample(t, 1.33, 1.33, 0.87);
