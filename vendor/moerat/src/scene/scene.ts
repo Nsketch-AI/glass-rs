@@ -82,6 +82,8 @@ export interface GlassSceneOptions {
    * glass (`material: "clear"`, meant for controls over media) doesn't change with it.
    */
   readonly tintAmount?: TintAmount;
+  /** Clear only. Preserve backdrop blacks or use the brighter SwiftUI clear material. */
+  readonly clearStyle?: "transparent" | "system";
   /**
    * CSS color drawn where the page is transparent (an app over a see-through window).
    * Default: the first opaque background from the root up, else white or black by appearance.
@@ -517,6 +519,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   let material: MaterialKind = options.material ?? "regular";
   let preset = options.preset;
   let tintAmount: TintAmount | undefined = options.tintAmount;
+  let clearStyle = options.clearStyle;
   let backdropOption = options.backdrop;
   let adaptiveOption = options.adaptive ?? true;
   let specularOption = options.specular ?? false;
@@ -1408,12 +1411,13 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     const levelsKey = levels
       ? `${levels.luma.toFixed(3)},${levels.contrast.toFixed(3)},${levels.bright.toFixed(3)},${levels.detail.toFixed(3)}`
       : "";
-    const key = `${preset}|${kind}|${String(tintAmount)}|${look}|${width}|${height}|${tint?.join(",") ?? ""}|${floating}|${exiting}|${flipping ? mix.toFixed(3) : ""}|${levelsKey}|${tone}|${adapts ? labels.toFixed(3) : ""}|${shadowLift.toFixed(3)}`;
+    const key = `${preset}|${kind}|${clearStyle}|${String(tintAmount)}|${look}|${width}|${height}|${tint?.join(",") ?? ""}|${floating}|${exiting}|${flipping ? mix.toFixed(3) : ""}|${levelsKey}|${tone}|${adapts ? labels.toFixed(3) : ""}|${shadowLift.toFixed(3)}`;
     if (!record.material || key !== record.materialKey) {
       const resolve = (appearance: Appearance) =>
         resolveMaterial({
           kind,
           preset,
+          clearStyle,
           appearance,
           width,
           height,
@@ -1436,6 +1440,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       const roomy = record.lifted
         ? resolveMaterial({
             kind,
+            preset,
+            clearStyle,
             appearance: look,
             width,
             height,
@@ -2292,6 +2298,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       if (next.material !== undefined) material = next.material;
       if ("preset" in next) preset = next.preset;
       if ("tintAmount" in next) tintAmount = next.tintAmount;
+      if ("clearStyle" in next) clearStyle = next.clearStyle;
       if (next.appearance !== undefined) appearanceOption = next.appearance;
       if (next.telemetry !== undefined) telemetry.setEnabled(next.telemetry);
       if (next.adaptive !== undefined) adaptiveOption = next.adaptive;

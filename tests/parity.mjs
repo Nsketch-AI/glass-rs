@@ -369,3 +369,35 @@ test("small controls transmit highlights without changing Moerat", async () => {
   assert.ok(small.gain - small.curve > large.gain - large.curve);
   assert.equal(small.lift, large.lift);
 });
+
+test("Clear preserves the backdrop or follows the iOS system curve independently of Regular tint", async () => {
+  const { resolveMaterial } = await loadMotion();
+  for (const appearance of ["dark", "light"]) {
+    const options = {
+      appearance,
+      width: 144,
+      height: 144,
+      kind: "clear",
+      tint: null,
+    };
+    const ios = { ...options, preset: "ios-" + appearance };
+    const reference = resolveMaterial(options);
+    for (const tintAmount of [0, 0.5, 1]) {
+      assert.deepEqual(resolveMaterial({ ...ios, tintAmount }), reference);
+      const system = resolveMaterial({
+        ...ios,
+        tintAmount,
+        clearStyle: "system",
+      });
+      assert.deepEqual(
+        [0, 128, 255].map((value) => {
+          const x = value / 255;
+          return Math.round(
+            255 * (system.lift + x * (system.gain - system.curve * x)),
+          );
+        }),
+        [32, 154, 255],
+      );
+    }
+  }
+});

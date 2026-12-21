@@ -28,6 +28,8 @@ export interface GlassSceneProps extends ComponentPropsWithRef<"div"> {
    * or 0 (clear) to 1 (tinted). Default: "default" (0.5). The clear material doesn't take it.
    */
   tintAmount?: TintAmount;
+  /** Clear glass only. The default preserves the backdrop. "system" uses the iOS Clear tone curve. */
+  clearStyle?: "transparent" | "system";
   /** CSS color drawn where the page is transparent. Default: the first opaque background up the tree. */
   backdrop?: string;
   /** Count frames and timings for `useGlassTelemetry`. Default: false. */
@@ -94,6 +96,7 @@ export function sameSceneOptions(a: SceneOptions, b: SceneOptions): boolean {
     Object.is(a.material, b.material) &&
     Object.is(a.appearance, b.appearance) &&
     Object.is(a.tintAmount, b.tintAmount) &&
+    Object.is(a.clearStyle, b.clearStyle) &&
     Object.is(a.backdrop, b.backdrop) &&
     Object.is(a.telemetry, b.telemetry) &&
     Object.is(a.adaptive, b.adaptive) &&
@@ -114,6 +117,7 @@ export function GlassScene({
   material = "regular",
   appearance = preset === "ios-dark" ? "dark" : preset === "ios-light" ? "light" : "auto",
   tintAmount = "default",
+  clearStyle = "transparent",
   backdrop,
   telemetry = false,
   adaptive = preset === "moerat",
@@ -125,7 +129,7 @@ export function GlassScene({
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const [loaded, setLoaded] = useState<{ scene: Scene; engine: Engine } | null>(null);
   const mergedRef = useMergedRef<HTMLDivElement>(setRoot, ref);
-  const options = { preset, material, appearance, tintAmount, backdrop, telemetry, adaptive, specular };
+  const options = { preset, material, appearance, tintAmount, clearStyle, backdrop, telemetry, adaptive, specular };
   const latest = useRef(options);
   useIsomorphicLayoutEffect(() => {
     latest.current = options;
@@ -176,10 +180,10 @@ export function GlassScene({
     if (!scene) return;
     const made = fresh.current;
     fresh.current = null;
-    const next = { preset, material, appearance, tintAmount, backdrop, telemetry, adaptive, specular };
+    const next = { preset, material, appearance, tintAmount, clearStyle, backdrop, telemetry, adaptive, specular };
     if (made?.scene === scene && sameSceneOptions(made.options, next)) return;
     scene.configure(next);
-  }, [scene, preset, material, appearance, tintAmount, backdrop, telemetry, adaptive, specular]);
+  }, [scene, preset, material, appearance, tintAmount, clearStyle, backdrop, telemetry, adaptive, specular]);
 
   const fallbackAppearance: Appearance | null = scene
     ? null

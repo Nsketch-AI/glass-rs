@@ -1202,9 +1202,14 @@ vec4 pickerAt(vec2 p) {
     }
     if (cover > 0.0 && cover < 1.0) {
       vec4 unwarped = textureLod(uLabels, p * uLabelMap.xy + uLabelMap.zw, 0.0);
+      // The lens also fades over the middle of the selected pill. Both
+      // samples must carry the same ink for the entire handoff.
+      if (uLabeled == 2)
+        unwarped.rgb = mix(unwarped.rgb, uSelectionColor.rgb * unwarped.a, selected * uSelectionColor.a);
       label = mix(unwarped, label, cover);
     }
-    if (uPillEnd > uLensEnd && uOptics.x > 0.5)
+    // Only the neutral iOS pill has a landing dip. Keep accent ink stable.
+    if (uPillEnd > uLensEnd && uOptics.x > 0.5 && uShapeTint[uPillEnd - 1].a > 0.0)
       label.rgb *= 1.0 - selected * uShapeLight[uPillEnd - 1];
     result = label + result * (1.0 - label.a);
   }

@@ -22,6 +22,8 @@ export interface GlassSceneProps extends ComponentPropsWithRef<"div"> {
      * or 0 (clear) to 1 (tinted). Default: "default" (0.5). The clear material doesn't take it.
      */
     tintAmount?: TintAmount;
+    /** Clear glass only. The default preserves the backdrop. "system" uses the iOS Clear tone curve. */
+    clearStyle?: "transparent" | "system";
     /** CSS color drawn where the page is transparent. Default: the first opaque background up the tree. */
     backdrop?: string;
     /** Count frames and timings for `useGlassTelemetry`. Default: false. */
@@ -50,5 +52,5 @@ export declare function sameSceneOptions(a: SceneOptions, b: SceneOptions): bool
  * loads when the first scene mounts; until then components render as plain DOM and
  * `useGlassScene()` returns null.
  */
-export declare function GlassScene({ captureRoot, captureClosest, preset, material, appearance, tintAmount, backdrop, telemetry, adaptive, specular, children, ref, ...props }: GlassSceneProps): import("react").JSX.Element;
+export declare function GlassScene({ captureRoot, captureClosest, preset, material, appearance, tintAmount, clearStyle, backdrop, telemetry, adaptive, specular, children, ref, ...props }: GlassSceneProps): import("react").JSX.Element;
 export {};

@@ -34,6 +34,7 @@ export interface MaterialOptions {
   readonly floating?: boolean;
   /** How tinted regular glass is (see `TintAmount`). Default: "default", 0.5. */
   readonly tintAmount?: TintAmount;
+  readonly clearStyle?: "transparent" | "system";
   /**
    * 0..1: how far the shadow has moved from resting glass's towards floating glass's, as a
    * button's does while it opens into a menu panel.
@@ -106,6 +107,9 @@ export function resolveMaterial(options: MaterialOptions): Material {
 
   const ios = options.preset === "ios-dark" || options.preset === "ios-light";
   if (kind === "clear") {
+    // SwiftUI's Clear raises black by 32/255 on the reference simulator,
+    // even at zero system tint. Transparent keeps the backdrop's black point.
+    const system = ios && options.clearStyle === "system";
     return {
       kind,
       appearance,
@@ -113,9 +117,9 @@ export function resolveMaterial(options: MaterialOptions): Material {
       ...RIM,
       sharp: 0,
       rimSharp: 0,
-      lift: ios ? 32 / 255 : 0,
-      gain: ios ? 1.035 : 1,
-      curve: ios ? 0.16 : 0,
+      lift: system ? 32 / 255 : 0,
+      gain: system ? 1.035 : 1,
+      curve: system ? 0.16 : 0,
       saturation: 1,
       ...lighting,
       tint,

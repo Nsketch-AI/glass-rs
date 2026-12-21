@@ -47,6 +47,8 @@ The two magenta markers indicate native input and the mirrored input displayed b
 
 Launch with `-selections YES -theme dark` or `-selections YES -theme light`. The reference shows an inline segmented picker, a second picker on regular glass and a native TabView over the same Night photograph. The app leaves the system accent and selection fills unchanged. Set `-selections NO` before continuing with calibration or recording.
 
+Select **Blue SDK selection** in the title menu, or launch with `-blueSelection YES`, for the accent handoff test. The native picker retains its default text.
+
 ## Check a glass tint
 
 In Settings → Appearance → Liquid Glass, choose a system tint. Launch the calibration card at that setting in each appearance. Run this on a 1320 × 2868 iPhone 17 Pro Max simulator in portrait. Let the glass settle before capturing.
@@ -57,6 +59,8 @@ sleep 3
 xcrun simctl io booted screenshot tone-dark.png
 node NativeReference/tones.mjs tone-dark.png
 ```
+
+To compare the separate Clear material, pass `-kind Clear -bg night`. The native surface uses SwiftUI `.clear`. The SDK starts with `clearStyle="system"`. Use **Transparent SDK Clear** or `-transparentClear YES` for Moerat's black point. The simulator hides the tint slider for this material. Include `-Clear-` in the screenshot name so `measure.mjs` uses the corresponding panel positions.
 
 The card shows a native picker over regular glass, a plain glass capsule and a glass button across seven gray backgrounds. The second line in each row is the inline picker. The script samples the red channel away from text. At maximum tint over black, the dark picker measured 52, the capsule 32 and the button 31 out of 255. Only the SDK panel changes when selecting Button glass.
 

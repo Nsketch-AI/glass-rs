@@ -296,3 +296,89 @@ test.describe("pinch zoom", () => {
     await expect.poll(density).toBe(2);
   });
 });
+
+test("blue ink stays blue through the entire segmented lens release", async ({
+  page,
+}) => {
+  for (const style of ["dark", "light"]) {
+    await page.goto(
+      "/liquid-glass/segmented?photo=night&compare=1&selection=blue&style=" +
+        style,
+    );
+    const bar = page.locator("[data-lg-segmented]");
+    await expect(bar).toHaveAttribute("data-lg-entered", "");
+    const { x, y, width, height } = await bar.boundingBox();
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + (width * 5) / 6, y + height / 2, { steps: 14 });
+    await page.waitForTimeout(340);
+    await page.mouse.up();
+    const frames = await bar.evaluate(async (bar) => {
+      const source = document.querySelector("[data-lg-canvas]");
+      const bounds = source.getBoundingClientRect();
+      const slot = bar
+        .querySelector('[data-value="Month"]')
+        .getBoundingClientRect();
+      const scale = source.width / bounds.width;
+      const panel = document.createElement("canvas");
+      panel.width = Math.round(32 * scale);
+      panel.height = Math.round(12 * scale);
+      const ctx = panel.getContext("2d", { willReadFrequently: true });
+      const x = Math.round(
+        (slot.x + slot.width / 2 - bounds.x) * scale - panel.width / 2,
+      );
+      const y = Math.round(
+        (slot.y + slot.height / 2 - bounds.y) * scale - panel.height / 2,
+      );
+      const frames = [];
+      const start = performance.now();
+      do {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        ctx.clearRect(0, 0, panel.width, panel.height);
+        ctx.drawImage(source, -x, -y);
+        const pixels = ctx.getImageData(0, 0, panel.width, panel.height).data;
+        let count = 0,
+          red = 0,
+          blue = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i + 3] < 220 || pixels[i + 2] < 160) continue;
+          count++;
+          red += pixels[i];
+          blue += pixels[i + 2];
+        }
+        frames.push([
+          Math.round(performance.now() - start),
+          count,
+          count ? Math.round(red / count) : 0,
+          count ? Math.round(blue / count) : 0,
+        ]);
+      } while (performance.now() - start < 600);
+      return frames;
+    });
+    expect(frames.length).toBeGreaterThan(6);
+    // The landing takes about 300 ms. Test opaque glyph interiors in every
+    // displayed frame, including while the last few percent of lens fade.
+    for (const [ms, count, red, blue] of frames) {
+      expect(count, style + " missing ink " + ms).toBeGreaterThan(0);
+      expect(blue - red, style + " blue contrast " + ms).toBeGreaterThan(170);
+    }
+    await expect(page.getByRole("radio", { name: "Month" })).toBeChecked();
+  }
+});
+
+test("Clear can match Moerat or the lifted black point in SwiftUI", async ({
+  page,
+}) => {
+  await page.goto("/liquid-glass/materials?photo=night&tint=clear");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await expect(button("Transparent")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-lg-entered]").first()).toBeVisible();
+  await button("iOS system").click();
+  await expect(page).toHaveURL(/clear=system/);
+  await button("Code").click();
+  await expect(page.locator("pre")).toContainText('clearStyle="system"');
+  await button("Transparent").click();
+  await expect(page.locator("pre")).not.toContainText('clearStyle="system"');
+  await button("Moerat").click();
+  await expect(button("iOS system")).toHaveCount(0);
+});

@@ -8,6 +8,7 @@ const sizes = {
   Buttons: [104, 44],
   Feed: [376, 32],
   Surface: [224, 128],
+  Clear: [224, 128],
 };
 for (const file of process.argv.slice(2)) {
   const component = Object.keys(sizes).find((kind) =>
@@ -33,8 +34,10 @@ for (const file of process.argv.slice(2)) {
   const width = 1320;
   if (data.length !== width * 2868 * 3)
     throw Error("Expected a portrait 1320 × 2868 simulator screenshot");
-  // The card centers are 343 points apart in the default Dynamic Type size.
-  const offset = 343 * 3 * width * 3;
+  // Clear omits the tint slider. SwiftUI distributes the spare height
+  // across the rows, moving the first card and the gap between cards.
+  const center = component === "Clear" ? 979 : 938;
+  const offset = (component === "Clear" ? 1070 : 1029) * width * 3;
   function error(w, h, centerY) {
     let sum = 0;
     for (let y = centerY - h / 2; y < centerY + h / 2; y++) {
@@ -45,7 +48,7 @@ for (const file of process.argv.slice(2)) {
     return sum / (3 * w * h);
   }
   const [w, h] = sizes[component];
-  const backdrop = error(1128, 102, 661);
+  const backdrop = error(1128, 102, center - 277);
   if (backdrop > 3)
     throw Error(
       "Different video frames or panel layout. Check the screenshot before measuring.",
@@ -53,7 +56,7 @@ for (const file of process.argv.slice(2)) {
   console.log(
     basename(file),
     "RGB MAE",
-    error(w * 3, h * 3, 938).toFixed(2),
+    error(w * 3, h * 3, center).toFixed(2),
     "background",
     backdrop.toFixed(2),
   );

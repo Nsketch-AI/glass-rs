@@ -32,6 +32,7 @@ export interface MaterialOptions {
     readonly floating?: boolean;
     /** How tinted regular glass is (see `TintAmount`). Default: "default", 0.5. */
     readonly tintAmount?: TintAmount;
+    readonly clearStyle?: "transparent" | "system";
     /**
      * 0..1: how far the shadow has moved from resting glass's towards floating glass's, as a
      * button's does while it opens into a menu panel.

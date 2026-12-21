@@ -7,6 +7,8 @@ struct Sample: Codable, Equatable {
   var kind = UserDefaults.standard.string(forKey: "kind") ?? "Segmented"
   var bg = UserDefaults.standard.string(forKey: "bg") ?? "aurora"
   var playing = !UserDefaults.standard.bool(forKey: "still")
+  var transparentClear = UserDefaults.standard.bool(forKey: "transparentClear")
+  var blueSelection = UserDefaults.standard.bool(forKey: "blueSelection")
   var buttonGlass = UserDefaults.standard.bool(forKey: "buttonGlass")
   var amount = (UserDefaults.standard.string(forKey: "amount").flatMap(Double.init) ?? 0.5)
   var color = UserDefaults.standard.string(forKey: "tint") ?? "None"

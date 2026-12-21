@@ -34,8 +34,12 @@ const initial = (entry: Entry) => ({
     : {}),
 });
 function linkedValues(entry: Entry): Values {
-  const values: Values = initial(entry);
-  const selection = selectionStyle(new URLSearchParams(location.search).get("selection"));
+  const params = new URLSearchParams(location.search);
+  const values: Values = {
+    ...initial(entry),
+    ...(params.get("clear") === "system" ? { clearStyle: "system" } : {}),
+  };
+  const selection = selectionStyle(params.get("selection"));
   return values.selection && selection ? { ...values, selection } : values;
 }
 
@@ -136,12 +140,16 @@ function App() {
       : linkedValues(entry),
   );
   const selection = selectionStyle(values.selection);
+  const systemClear = values.clearStyle === "system";
   useEffect(() => {
     const url = new URL(location.href);
+    if (systemClear) url.searchParams.set("clear", "system");
+    else url.searchParams.delete("clear");
     if (selection) url.searchParams.set("selection", selection);
     else url.searchParams.delete("selection");
-    if (url.href !== location.href) history.replaceState(history.state, "", url);
-  }, [selection]);
+    if (url.href !== location.href)
+      history.replaceState(history.state, "", url);
+  }, [selection, systemClear]);
   const [grid, setGrid] = useState(__HAS_GRID__ && test === "grid");
   const [style, setStyle] = useState(
     query.get("style") === "light"
@@ -446,6 +454,7 @@ function App() {
             data-grid={showingGrid || undefined}
             data-backdrop={bg}
             preset={preset}
+            clearStyle={ios && systemClear ? "system" : "transparent"}
             appearance={appearance}
             adaptive={
               entry.id === "materials" ? values.adaptive === "on" : !ios
@@ -536,7 +545,9 @@ function App() {
           </div>
           {ios && values.material !== "clear" && (
             <div className="row glass-tint">
-              <span>Glass tint</span>
+              <span>
+                {entry.id === "materials" ? "Regular tint" : "Glass tint"}
+              </span>
               <div>
                 <input
                   aria-label="Glass tint"
@@ -563,6 +574,22 @@ function App() {
                 </div>
               </div>
               <output>{Math.round(amount * 100)}%</output>
+            </div>
+          )}
+          {ios && (entry.id === "materials" || values.material === "clear") && (
+            <div className="row">
+              <span>Clear finish</span>
+              <Choices
+                label="Clear finish"
+                options={["Transparent", "iOS system"]}
+                value={systemClear ? "iOS system" : "Transparent"}
+                change={(v) =>
+                  update(
+                    "clearStyle",
+                    v === "iOS system" ? "system" : "transparent",
+                  )
+                }
+              />
             </div>
           )}
           {controls.map((c) => (

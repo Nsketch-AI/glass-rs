@@ -52,6 +52,7 @@ function Example({
   color,
   strong,
   buttonGlass,
+  blueSelection,
 }) {
   const rgb = {
     Blue: "#0a84ff",
@@ -131,6 +132,7 @@ function Example({
     <GlassSegmented
       tint={kind === "Inline" ? undefined : tint}
       floating={kind !== "Inline"}
+      selectionStyle={blueSelection ? "blue" : undefined}
       track={buttonGlass ? "glass" : "picker"}
       aria-label="Period"
       items={items(names)}
@@ -176,6 +178,7 @@ function Scene(props) {
       className="scene"
       preset={"ios-" + theme}
       appearance={theme}
+      clearStyle={props.transparentClear ? "transparent" : "system"}
       adaptive={false}
       tintAmount={props.amount}
       style={{ background, color: theme === "dark" ? "white" : "black" }}

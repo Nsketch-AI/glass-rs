@@ -12,8 +12,16 @@ export function snippet(
   const body = entry
     .code(ios ? values : { ...values, track: "picker" })
     .replace(/ tintAmount="\w+"/, (text) => (ios ? "" : text));
+  const system =
+    values.clearStyle === "system" &&
+    (values.material === "clear" || entry.id === "materials");
   const preset = ios
-    ? 'preset="ios-' + appearance + '" tintAmount={' + amount + "}"
+    ? 'preset="ios-' +
+      appearance +
+      '" tintAmount={' +
+      amount +
+      "}" +
+      (system ? ' clearStyle="system"' : "")
     : 'appearance="' + appearance + '"';
   if (body.includes("<GlassScene"))
     return body.replace("<GlassScene", "<GlassScene " + preset);

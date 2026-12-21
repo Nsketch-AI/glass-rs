@@ -254,43 +254,44 @@ function pe(e, t, n = !1) {
 //#endregion
 //#region vendor/moerat/src/react/scene.tsx
 var me = null, he = null, ge = () => me ??= Promise.all([
-	import("./engine-BVQCydY2.js"),
-	import("./client-rX6i9g4T.js").then((e) => (e.warmRenderWorker(), e)),
+	import("./engine-D93_PNHW.js"),
+	import("./client-B1CK-VPp.js").then((e) => (e.warmRenderWorker(), e)),
 	import("./capture-BeJddvGL.js")
 ]).then(([e, t, n]) => (e.primeEngineModules(t.createRenderClient, n.createCapture), he = e), (e) => {
 	throw me = null, e;
 }), _e = () => {
-	typeof window > "u" || (he ? import("./client-rX6i9g4T.js").then((e) => e.warmRenderWorker()) : ge()).catch(() => {});
+	typeof window > "u" || (he ? import("./client-B1CK-VPp.js").then((e) => e.warmRenderWorker()) : ge()).catch(() => {});
 };
 function ve(e, t) {
-	return Object.is(e.preset, t.preset) && Object.is(e.material, t.material) && Object.is(e.appearance, t.appearance) && Object.is(e.tintAmount, t.tintAmount) && Object.is(e.backdrop, t.backdrop) && Object.is(e.telemetry, t.telemetry) && Object.is(e.adaptive, t.adaptive) && Object.is(e.specular, t.specular);
+	return Object.is(e.preset, t.preset) && Object.is(e.material, t.material) && Object.is(e.appearance, t.appearance) && Object.is(e.tintAmount, t.tintAmount) && Object.is(e.clearStyle, t.clearStyle) && Object.is(e.backdrop, t.backdrop) && Object.is(e.telemetry, t.telemetry) && Object.is(e.adaptive, t.adaptive) && Object.is(e.specular, t.specular);
 }
-function ye({ captureRoot: t, captureClosest: n, preset: r = "moerat", material: i = "regular", appearance: a = r === "ios-dark" ? "dark" : r === "ios-light" ? "light" : "auto", tintAmount: o = "default", backdrop: s, telemetry: c = !1, adaptive: l = r === "moerat", specular: d = !1, children: f, ref: p, ...m }) {
-	let [h, g] = w(null), [_, v] = w(null), y = G(g, p), x = {
+function ye({ captureRoot: t, captureClosest: n, preset: r = "moerat", material: i = "regular", appearance: a = r === "ios-dark" ? "dark" : r === "ios-light" ? "light" : "auto", tintAmount: o = "default", clearStyle: s = "transparent", backdrop: c, telemetry: l = !1, adaptive: d = r === "moerat", specular: f = !1, children: p, ref: m, ...h }) {
+	let [g, _] = w(null), [v, y] = w(null), x = G(_, m), T = {
 		preset: r,
 		material: i,
 		appearance: a,
 		tintAmount: o,
-		backdrop: s,
-		telemetry: c,
-		adaptive: l,
-		specular: d
-	}, T = C(x);
+		clearStyle: s,
+		backdrop: c,
+		telemetry: l,
+		adaptive: d,
+		specular: f
+	}, D = C(T);
 	P(() => {
-		T.current = x;
+		D.current = T;
 	});
-	let D = C(null);
+	let O = C(null);
 	b(() => u(), []), P(() => {
-		if (!h) return;
+		if (!g) return;
 		let r = null, i = !0, a = (e) => {
-			let i = n ? h.closest(n) : null, a = T.current;
+			let i = n ? g.closest(n) : null, a = D.current;
 			r = e.createGlassScene({
-				root: t ?? i ?? h,
+				root: t ?? i ?? g,
 				...a
-			}), D.current = {
+			}), O.current = {
 				scene: r,
 				options: a
-			}, v({
+			}, y({
 				scene: r,
 				engine: e
 			});
@@ -300,31 +301,32 @@ function ye({ captureRoot: t, captureClosest: n, preset: r = "moerat", material:
 		}, (e) => {
 			i && console.error("liquid-glass: the engine failed to load", e);
 		}), () => {
-			i = !1, r?.destroy(), v(null);
+			i = !1, r?.destroy(), y(null);
 		};
 	}, [
-		h,
+		g,
 		t,
 		n
 	]);
-	let O = _?.scene ?? null;
+	let A = v?.scene ?? null;
 	P(() => {
-		if (!O) return;
-		let e = D.current;
-		D.current = null;
+		if (!A) return;
+		let e = O.current;
+		O.current = null;
 		let t = {
 			preset: r,
 			material: i,
 			appearance: a,
 			tintAmount: o,
-			backdrop: s,
-			telemetry: c,
-			adaptive: l,
-			specular: d
+			clearStyle: s,
+			backdrop: c,
+			telemetry: l,
+			adaptive: d,
+			specular: f
 		};
-		e?.scene === O && ve(e.options, t) || O.configure(t);
+		e?.scene === A && ve(e.options, t) || A.configure(t);
 	}, [
-		O,
+		A,
 		r,
 		i,
 		a,
@@ -332,31 +334,32 @@ function ye({ captureRoot: t, captureClosest: n, preset: r = "moerat", material:
 		s,
 		c,
 		l,
-		d
+		d,
+		f
 	]);
-	let A = O ? null : a === "auto" ? typeof matchMedia == "function" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" : a, j = S(() => ({
-		scene: O,
-		engine: _?.engine ?? null,
-		fallback: A,
+	let j = A ? null : a === "auto" ? typeof matchMedia == "function" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" : a, M = S(() => ({
+		scene: A,
+		engine: v?.engine ?? null,
+		fallback: j,
 		preset: r,
 		tintAmount: o,
-		root: h
+		root: g
 	}), [
-		O,
-		_,
 		A,
+		v,
+		j,
 		r,
 		o,
-		h
+		g
 	]);
 	return /* @__PURE__ */ E("div", {
-		...m,
-		ref: y,
+		...h,
+		ref: x,
 		"data-lg-scene": "",
 		"data-lg-preset": r,
 		children: /* @__PURE__ */ E(k, {
-			value: j,
-			children: f
+			value: M,
+			children: p
 		})
 	});
 }

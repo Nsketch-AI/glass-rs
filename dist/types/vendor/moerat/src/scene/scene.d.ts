@@ -26,6 +26,8 @@ export interface GlassSceneOptions {
      * glass (`material: "clear"`, meant for controls over media) doesn't change with it.
      */
     readonly tintAmount?: TintAmount;
+    /** Clear only. Preserve backdrop blacks or use the brighter SwiftUI clear material. */
+    readonly clearStyle?: "transparent" | "system";
     /**
      * CSS color drawn where the page is transparent (an app over a see-through window).
      * Default: the first opaque background from the root up, else white or black by appearance.
