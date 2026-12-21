@@ -193,8 +193,8 @@ export function GlassScene({
         : "light"
       : appearance;
   const context = useMemo<SceneContextValue>(
-    () => ({ scene, engine: loaded?.engine ?? null, fallback: fallbackAppearance, preset, tintAmount, root }),
-    [scene, loaded, fallbackAppearance, preset, tintAmount, root],
+    () => ({ scene, engine: loaded?.engine ?? null, fallback: fallbackAppearance, preset, material, appearance, adaptive, tintAmount, root }),
+    [scene, loaded, fallbackAppearance, preset, material, appearance, adaptive, tintAmount, root],
   );
 
   return (

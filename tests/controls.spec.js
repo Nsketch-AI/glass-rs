@@ -113,3 +113,128 @@ for (const fallback of [false, true]) {
     },
   );
 }
+
+async function openFeed(page, { fallback = false } = {}) {
+  const { resolve } = await import("node:path");
+  await page.route("**/colors.webm", route => route.fulfill({ path: "tests/colors.webm" }));
+  await page.route("**/main.jsx", route => route.continue({
+    url: new URL("/@fs/" + resolve("tests/feed.jsx"), route.request().url()).href,
+  }));
+  await page.goto("/");
+  await expect(page.locator("[data-lg-segmented]")).toHaveAttribute(
+    fallback ? "data-lg-fallback" : "data-lg-entered", "",
+  );
+}
+
+test("a local tint updates, accepts zero and returns to the scene without retinting siblings", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.frost = {};
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (m, ...args) {
+      if (m.type === "frame") {
+        for (const { size, material } of m.surfaces) {
+          if (material) window.frost[size.width] = Number(material.frost.toFixed(2));
+        }
+      }
+      return post.call(this, m, ...args);
+    };
+  });
+  await openFeed(page);
+  const local = page.getByRole("button", { name: "Local" });
+  const frost = () => page.evaluate(() => [80, 100, 120, 140].map(width => window.frost[width]));
+  await expect.poll(frost).toEqual([14.2, 17, 14.2, 14.2]);
+  await expect(local).not.toHaveAttribute("tintamount");
+  await local.tap();
+  await expect.poll(frost).toEqual([6, 17, 6, 6]);
+  await local.tap();
+  await expect.poll(frost).toEqual([17, 17, 17, 10]);
+});
+
+test("rapid controlled selection reversals keep the same video playing and labels still", async ({ page }) => {
+  await openFeed(page);
+  const video = page.locator("video");
+  await expect.poll(() => video.evaluate(v => v.currentTime)).toBeGreaterThan(0);
+  await video.evaluate(v => {
+    window.original = v;
+    window.interruptions = [];
+    for (const name of ["pause", "loadstart", "emptied"])
+      v.addEventListener(name, () => window.interruptions.push(name));
+  });
+  const label = name => page.getByRole("radio", { name });
+  const metrics = () => page.locator("[data-lg-segment]").evaluateAll(nodes =>
+    nodes.map(node => {
+      const text = document.createRange();
+      text.selectNodeContents(node);
+      const { x, y, width, height } = text.getBoundingClientRect();
+      const { fontWeight, letterSpacing } = getComputedStyle(node);
+      return { x, y, width, height, fontWeight, letterSpacing };
+    }),
+  );
+  const initial = await metrics();
+  expect(initial).toHaveLength(2);
+  for (const name of ["Two", "One", "Two", "One"]) {
+    await label(name).tap();
+    await expect(label(name)).toBeChecked();
+    expect(await metrics()).toEqual(initial);
+  }
+  await video.evaluate(v => new Promise(resolve => v.requestVideoFrameCallback(() => resolve())));
+  expect(await metrics()).toEqual(initial);
+  expect(await video.evaluate(v => [v === window.original, v.paused, window.interruptions]))
+    .toEqual([true, false, []]);
+});
+
+test("dark fallback glass keeps a soft rim when the worker is unavailable", async ({ page }) => {
+  await page.addInitScript(() => { window.OffscreenCanvas = undefined; });
+  await openFeed(page, { fallback: true });
+  const surface = page.getByText("Surface", { exact: true });
+  const button = page.getByRole("button", { name: "Local" });
+  for (const control of [surface, button]) {
+    await expect(control).toHaveAttribute("data-lg-fallback", "");
+    await expect(control).toHaveAttribute("data-lg-tone", "dark");
+    const { boxShadow, filter } = await control.evaluate(node => {
+      const style = getComputedStyle(node);
+      return { boxShadow: style.boxShadow, filter: style.backdropFilter };
+    });
+    expect(filter).toContain("blur(");
+    expect(boxShadow).toContain("inset");
+    expect(boxShadow).not.toContain("0px 0px 0px 1px inset");
+  }
+});
+
+test("the composer keeps a transparent canvas center and a rendered rim over video", async ({ page }) => {
+  await openFeed(page);
+  const panel = page.getByText("Surface", { exact: true });
+  await expect(panel).toHaveAttribute("data-lg-entered", "");
+  const canvas = panel.locator("canvas[data-lg-canvas]");
+  const alpha = () => canvas.evaluate(el => {
+    const c = document.createElement("canvas");
+    c.width = el.width;
+    c.height = el.height;
+    const ctx = c.getContext("2d");
+    ctx.drawImage(el, 0, 0);
+    const column = ctx.getImageData(Math.floor(el.width / 2), 0, 1, el.height).data;
+    const center = column[4 * Math.floor(el.height / 2) + 3];
+    return { center, rim: column.some((value, i) => i % 4 === 3 && value > 0) };
+  });
+  await expect.poll(alpha).toEqual({ center: 0, rim: true });
+  await page.getByRole("button", { name: "Local" }).tap();
+  await expect.poll(alpha).toEqual({ center: 255, rim: true });
+});
+
+test("round buttons use local tint, accept zero and inherit the scene again", async ({ page }) => {
+  await openFeed(page);
+  const menu = page.getByRole("button", { name: "Menu" });
+  const local = page.getByRole("button", { name: "Local" });
+  await expect(menu).toHaveAttribute("type", "button");
+  await expect(menu).toHaveAttribute("data-lg-entered", "");
+  await expect(menu).toHaveCSS("width", "40px");
+  await expect(menu).toHaveCSS("height", "40px");
+  await expect(menu).toHaveCSS("background-color", "rgba(57, 57, 57, 0.64)");
+  await expect(menu).toHaveCSS("backdrop-filter", "blur(18px) saturate(1.55) brightness(1.36) opacity(0.9)");
+  await expect(menu.locator("[data-lg-canvas]")).toHaveCSS("mask-image", /radial-gradient/);
+  await local.tap();
+  await expect(menu).toHaveCSS("backdrop-filter", /opacity\(0.24\)/);
+  await expect(menu).toHaveCSS("opacity", "1");
+  await local.tap();
+  await expect(menu).toHaveCSS("backdrop-filter", /opacity\(1\)/);
+});

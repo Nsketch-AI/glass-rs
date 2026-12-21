@@ -85,15 +85,6 @@
   gap: 12px;
 }
 
-.demo-icon-btn {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  padding: 0 !important;
-  display: inline-grid;
-  place-items: center;
-}
-
 .demo-slider-wrap {
   display: flex;
   align-items: center;

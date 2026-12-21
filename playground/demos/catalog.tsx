@@ -11,6 +11,7 @@ import {
   GlassActionSheetPopup,
   GlassActionSheetAction,
   GlassButton,
+  GlassIconButton,
   GlassCallout,
   GlassComposer,
   GlassDialog,
@@ -217,16 +218,14 @@ export function ButtonDemo({ values }: DemoProps) {
       <GlassButton tint={glassTint(values)} material={material} specular={specular}>
         Save
       </GlassButton>
-      <GlassButton
+      <GlassIconButton
         tint={glassTint(values)}
         material={material}
         specular={specular}
-        radius="capsule"
         aria-label="Add"
-        className="demo-icon-btn"
       >
-        <PlusIcon size={16} />
-      </GlassButton>
+        <PlusIcon size={20} />
+      </GlassIconButton>
     </div>
   );
 }

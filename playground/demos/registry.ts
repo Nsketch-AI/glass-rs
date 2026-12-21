@@ -238,6 +238,7 @@ export function App() {
     group: "controls",
     name: "Button",
     exportName: "GlassButton",
+    summary: "Try a round navigation button over a photo or scroll the video grid behind it.",
     icon: "button",
     controls: [
       {
@@ -265,7 +266,15 @@ export function App() {
         v.specular === "on" && "specular",
         tintProp(v),
       ]);
-      return `<GlassButton${extra} onClick={save}>Save</GlassButton>`;
+      return `<div style={{ position: "relative", display: "flex", gap: 12, alignItems: "center" }}>
+  <GlassButton${extra}>Cancel</GlassButton>
+  <GlassButton${extra}>Save</GlassButton>
+  <GlassIconButton${extra} aria-label="Add">
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M3 10h14M10 3v14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  </GlassIconButton>
+</div>`;
     },
   },
   {

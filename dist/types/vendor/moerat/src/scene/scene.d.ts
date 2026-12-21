@@ -57,6 +57,8 @@ export interface SurfaceOptions {
     readonly smoothing?: number;
     /** Default: the scene's material. */
     readonly material?: MaterialKind;
+    /** Override the scene's regular glass tint for this surface. */
+    readonly tintAmount?: TintAmount;
     /** CSS color laid over the glass; alpha is its strength. */
     readonly tint?: string | null;
     /**
@@ -64,6 +66,8 @@ export interface SurfaceOptions {
      * a lens passing over them magnifies them. Default: false.
      */
     readonly labelsInGlass?: boolean;
+    /** The element supplies its own frosted fill. Draw the refracting rim above it. */
+    readonly compositeBackdrop?: boolean;
     /**
      * How far the canvas reaches outside the element on each side, px. Default: room for the
      * material's shadow, plus `overhang`, plus the ring of a `lensHeight` lens.

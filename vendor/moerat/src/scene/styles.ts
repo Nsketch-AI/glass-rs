@@ -65,6 +65,19 @@ const css = `
 [data-lg-labels] svg,[data-lg-labels] svg *{fill:transparent!important;stroke:transparent!important}
 [data-lg-labels] :is(img,picture,video){opacity:0!important}
 :where([data-lg-button]){-webkit-appearance:none;appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--lg-button-gap,4px);box-sizing:border-box;min-height:var(--lg-button-height,28px);padding:0 var(--lg-button-padding,10px);margin:0;border:0;border-radius:var(--lg-button-radius,999px);background:none;color:inherit;font:inherit;line-height:1.2;white-space:nowrap;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+[data-lg-icon-button]{
+  position:relative;flex:none;width:var(--lg-icon-size);height:var(--lg-icon-size);
+  min-height:0;border-radius:50%;padding:0
+}
+[data-lg-icon-button=live]{
+  color:white;background:var(--lg-icon-fill);box-shadow:none;
+  -webkit-backdrop-filter:var(--lg-icon-filter);backdrop-filter:var(--lg-icon-filter)
+}
+/* The canvas includes shadow bleed. Size the mask from the button so only
+   a hairline of the reflection shows at the top and bottom. */
+[data-lg-icon-button=live]>[data-lg-canvas]{
+  mask-image:radial-gradient(ellipse calc(var(--lg-icon-size) * .5) calc(var(--lg-icon-size) * .48),rgb(0 0 0 / .08) 98%,#000 100%)
+}
 :where([data-lg-button-face]){display:inline-flex;align-items:inherit;justify-content:inherit;gap:inherit;min-width:0}
 /* Keep the DOM thumb visible while there is no lens to replace it. */
 :where(:not([data-lg-entered])>[data-lg-thumb-face]){opacity:1!important}
@@ -138,7 +151,9 @@ const css = `
   box-shadow:0 4px 10px rgb(0 0 0 / .022),inset 0 3px 11px rgb(0 0 0 / .016)
 }
 [data-lg-ios] [data-lg-segment]{padding-block:1px 0}
-[data-lg-ios] [data-lg-segment][data-selected]{font-weight:550;letter-spacing:.04px}
+/* Browser-rendered labels keep identical metrics through selection and release.
+   Changing spacing or weight also changes intrinsic-width tracks mid-gesture. */
+[data-lg-ios]:not([data-lg-native-labels]) [data-lg-segment][data-selected]{font-weight:550;letter-spacing:.04px}
 [data-lg-track=toolbar][data-lg-ios] [data-lg-segment]{padding-block:0}
 [data-lg-track=toolbar][data-lg-ios] [data-lg-segment][data-selected]{font-weight:inherit;letter-spacing:inherit}
 /* Let the browser composite moving media in the flat center. The canvas
@@ -520,13 +535,17 @@ const css = `
 /* After control resets so background:none on buttons cannot erase the fallback. */
 :where([data-lg-fallback],[data-lg-group]:not([data-lg-entered]) [data-lg-button]){
   background-color:var(--lg-fallback-light,rgb(250 250 252 / .82));
-  box-shadow:inset 0 0 0 1px rgb(255 255 255 / .4),0 1px 5px rgb(0 0 0 / .14);
+  --_lg-fallback-rim:inset 0 0 0 1px rgb(255 255 255 / .4);
+  box-shadow:var(--_lg-fallback-rim),0 1px 5px rgb(0 0 0 / .14);
   -webkit-backdrop-filter:blur(8px) saturate(1.3);backdrop-filter:blur(8px) saturate(1.3)
 }
 :where([data-lg-fallback][inert]:is([data-lg-menu-popup],[data-lg-popover],[data-lg-dialog-popup])){
-  box-shadow:inset 0 0 0 1px rgb(255 255 255 / .4)
+  box-shadow:var(--_lg-fallback-rim)
 }
 :where([data-lg-fallback]:is([data-lg-tone=dark],[data-lg-appearance=dark]:not([data-lg-tone])),[data-lg-group][data-lg-appearance=dark]:not([data-lg-entered]) [data-lg-button]){
+  /* The dark renderer catches light along the lips. A solid white inset
+     flashes around the whole surface before the first frame arrives. */
+  --_lg-fallback-rim:inset 0 .5px 1px rgb(255 255 255 / .14),inset 0 -.5px 1px rgb(255 255 255 / .06);
   background-color:var(--lg-fallback-dark,rgb(44 44 46 / .82))
 }
 /* Automatic glass owns the ink even if the first reading agrees with

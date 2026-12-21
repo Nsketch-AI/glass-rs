@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { TintAmount } from "./material";
+import { tintAmountOf, type TintAmount } from "./tint";
 
 // iOS 27.0 simulator, sRGB on black, #808080 and white. Interpolate the
 // measured anchors, not a constant overlay: the dark face rolls off sharply.
@@ -7,6 +7,34 @@ function sample(t: number, clear: number, normal: number, tinted: number) {
   return (
     normal + (t < 0.5 ? clear - normal : tinted - normal) * Math.abs(2 * t - 1)
   );
+}
+
+// Interpolate through the Nsketch feed's 80% stop as well as the three
+// system presets. All inputs have been normalized by tintAmountOf.
+function sampleButton(t: number, clear: number, normal: number, feed: number, tinted: number) {
+  if (t <= 0.5) return clear + (normal - clear) * (t / 0.5);
+  if (t < 0.8) return normal + (feed - normal) * ((t - 0.5) / 0.3);
+  if (t === 0.8) return feed;
+  return tinted + (feed - tinted) * ((1 - t) / 0.2);
+}
+
+// Dark Safari on iOS 27 transmits about 45%, 18%, 3% and 0% of the
+// contrast of 12 pt stripes at clear, default, high tint and full tint.
+// Account for the face's own attenuation before mixing detail into frost.
+export function iosDetail(t: number) {
+  return sampleButton(t, 0.76, 0.3, 0.1, 0);
+}
+
+// Filter opacity blends live detail back into the blur without fading
+// the glyph or the rim. The 80% stop reproduces Nsketch's dark buttons.
+export function darkIconStyle(amount?: TintAmount): CSSProperties {
+  const t = tintAmountOf(amount);
+  const fill = sampleButton(t, 67, 73, 57, 49);
+  const alpha = sampleButton(t, 0.41, 0.41, 0.64, 0.71);
+  return {
+    "--lg-icon-fill": `rgb(${fill} ${fill} ${fill} / ${alpha})`,
+    "--lg-icon-filter": `blur(18px) saturate(1.55) brightness(1.36) opacity(${1 - iosDetail(t)})`,
+  } as CSSProperties;
 }
 
 export function iosFace(dark: boolean, t: number, shortSide: number) {
@@ -72,14 +100,7 @@ export function trackStyle(
   tint?: string | null,
   style: "picker" | "glass" | "toolbar" = "picker",
 ): CSSProperties {
-  const t =
-    typeof value === "number" && Number.isFinite(value)
-      ? Math.max(0, Math.min(1, value))
-      : value === "clear"
-        ? 0
-        : value === "tinted"
-          ? 1
-          : 0.5;
+  const t = tintAmountOf(value);
   const track = style === "toolbar" ? "glass" : style;
   const black = trackTone(light, track, t, 0);
   const gray = trackTone(light, track, t, 1);
@@ -105,7 +126,7 @@ export function trackStyle(
       ? `rgba(${fill},${fill},${fill + (track === "glass" ? 0 : light ? 1 : 3) / alpha},${alpha})`
       : "rgba(120,120,128,.24)",
     "--lg-track-filter": floating
-      ? `blur(${blur}px) saturate(${chroma}) brightness(${brightness})`
+      ? `blur(${blur}px) saturate(${chroma}) brightness(${brightness}) opacity(${1 - iosDetail(t)})`
       : "blur(8px)",
   } as CSSProperties;
 }

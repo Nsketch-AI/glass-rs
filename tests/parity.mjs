@@ -497,3 +497,27 @@ test("iOS Auto follows sustained contrast in either OS theme without reacting to
     }
   }
 });
+
+test("regular iOS glass transmits progressively less detail across the tint slider", async () => {
+  const { resolveMaterial, trackStyle } = await loadMotion();
+  const options = { kind: "regular", width: 40, height: 40, tint: null };
+  for (const appearance of ["dark", "light"]) {
+    let previous = 1;
+    for (let step = 0; step <= 100; step++) {
+      const tintAmount = step / 100;
+      const { sharp } = resolveMaterial({
+        ...options, appearance, preset: "ios-" + appearance, tintAmount,
+      });
+      assert.ok(sharp >= 0 && sharp < previous);
+      assert.ok(previous === 1 || previous - sharp < 0.01);
+      previous = sharp;
+      const track = trackStyle(appearance === "light", true, tintAmount);
+      assert.ok(track["--lg-track-filter"].endsWith(`opacity(${1 - sharp})`));
+    }
+    assert.equal(previous, 0);
+    for (const tintAmount of [0, 0.5, 1]) {
+      const moerat = resolveMaterial({ ...options, appearance, preset: "moerat", tintAmount });
+      assert.equal(moerat.sharp, 0);
+    }
+  }
+});

@@ -1,4 +1,6 @@
-import { iosFace } from "./ios";
+import { iosFace, iosDetail } from "./ios";
+import { tintAmountOf, type TintAmount } from "./tint";
+export { tintAmountOf, type TintAmount } from "./tint";
 import type { Appearance, BoxShadow, Material, MaterialKind, Rgba } from "../protocol";
 
 /**
@@ -44,23 +46,8 @@ export interface MaterialOptions {
   readonly shadowLift?: number;
 }
 
-/**
- * How tinted regular glass is: from 0, "clear" (more of what is behind shows through, sharper), to 1, "tinted" (frostier, a
- * milkier face in light, a darker one in dark). "default" is 0.5. Only regular glass takes it: the clear material is a different glass, for
- * controls over media.
- */
-export type TintAmount = number | "clear" | "default" | "tinted";
-
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
-/** A `TintAmount` as a number in 0..1. */
-export function tintAmountOf(amount: TintAmount | undefined): number {
-  if (amount === "clear") return 0;
-  if (amount === "tinted") return 1;
-  if (amount === undefined || amount === "default" || !Number.isFinite(amount)) return 0.5;
-  return clamp01(amount);
-}
 
 /** Frost (Gaussian sigma, CSS px) of clear glass on floating panels, which carry text. */
 export const CLEAR_PANEL_FROST = 3;
@@ -72,15 +59,6 @@ export function panelAmount(size: number): number {
 
 /** The rim, shared by both materials and both appearances. */
 const RIM = { bezel: 15, pull: 1 / 3, falloff: 2.5, dispersion: 0.22 } as const;
-
-/**
- * Regular glass lets none of the sharp backdrop through: mixing it in at the rim read as clear
- * glass around a frosted middle. The material keeps the switch for experiments.
- */
-const SHARP = {
-  light: { sharp: 0, rimSharp: 0 },
-  dark: { sharp: 0, rimSharp: 0 },
-} as const;
 
 /** The lighting, per appearance. */
 const LIGHTING = {
@@ -143,7 +121,8 @@ export function resolveMaterial(options: MaterialOptions): Material {
     ...RIM,
     // The bend without color fringes: those are clear glass's.
     dispersion: 0,
-    ...SHARP[appearance],
+    sharp: ios ? iosDetail(amount) : 0,
+    rimSharp: 0,
     lift: dark ? face.lift : clamp01(face.lift * (1 + 0.5 * t)),
     // Scale the whole curve so that increasing tint can't invert the highlights.
     gain: face.gain * range,

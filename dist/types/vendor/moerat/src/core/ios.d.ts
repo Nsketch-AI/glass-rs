@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
-import type { TintAmount } from "./material.js";
+import { type TintAmount } from "./tint.js";
+export declare function iosDetail(t: number): number;
+export declare function darkIconStyle(amount?: TintAmount): CSSProperties;
 export declare function iosFace(dark: boolean, t: number, shortSide: number): {
     lift: number;
     gain: number;

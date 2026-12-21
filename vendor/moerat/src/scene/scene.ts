@@ -114,6 +114,8 @@ export interface SurfaceOptions {
   readonly smoothing?: number;
   /** Default: the scene's material. */
   readonly material?: MaterialKind;
+  /** Override the scene's regular glass tint for this surface. */
+  readonly tintAmount?: TintAmount;
   /** CSS color laid over the glass; alpha is its strength. */
   readonly tint?: string | null;
   /**
@@ -121,6 +123,8 @@ export interface SurfaceOptions {
    * a lens passing over them magnifies them. Default: false.
    */
   readonly labelsInGlass?: boolean;
+  /** The element supplies its own frosted fill. Draw the refracting rim above it. */
+  readonly compositeBackdrop?: boolean;
   /**
    * How far the canvas reaches outside the element on each side, px. Default: room for the
    * material's shadow, plus `overhang`, plus the ring of a `lensHeight` lens.
@@ -265,9 +269,11 @@ interface SurfaceRecord {
     radius: RadiusSpec | null;
     smoothing: number;
     material: MaterialKind | null;
+    tintAmount: TintAmount | undefined;
     /** As given: a CSS color, maybe with `var()`s, resolved on the element every frame. */
     tint: string | null;
     labelsInGlass: boolean;
+    compositeBackdrop: boolean;
     bleed: number | null;
     overhang: number;
     lensHeight: number;
@@ -518,7 +524,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   let appearanceOption = options.appearance ?? "auto";
   let material: MaterialKind = options.material ?? "regular";
   let preset = options.preset;
-  let tintAmount: TintAmount | undefined = options.tintAmount;
+  let sceneTintAmount = options.tintAmount;
   let clearStyle = options.clearStyle;
   let backdropOption = options.backdrop;
   let adaptiveOption = options.adaptive ?? true;
@@ -1370,6 +1376,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
 
   const materialOf = (record: SurfaceRecord): Material => {
     const kind = record.options.material ?? material;
+    const tintAmount = record.options.tintAmount ?? sceneTintAmount;
     const look = lookOf(record);
     const width = Math.round(record.size.width);
     const height = Math.round(record.size.height);
@@ -1490,6 +1497,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         ? [
             {
               role: "body",
+              // The same rim pass as a resting iOS track. Extra shapes and
+              // magnified labels still require the full material pass.
+              nativeTrack: record.options.compositeBackdrop && !record.options.labelsInGlass && !extra.length,
               rect: { x: 0, y: 0, width: record.size.width, height: record.size.height },
               radii: record.radii,
               smoothing,
@@ -2065,7 +2075,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         }
         if ("smoothing" in next) o.smoothing = smoothingOf(next.smoothing);
         if ("material" in next) o.material = next.material ?? null;
+        if ("tintAmount" in next) o.tintAmount = next.tintAmount;
         if ("tint" in next) o.tint = next.tint ?? null;
+        if ("compositeBackdrop" in next) o.compositeBackdrop = next.compositeBackdrop ?? false;
         if ("bleed" in next) o.bleed = next.bleed ?? null;
         if ("overhang" in next) o.overhang = next.overhang ?? 0;
         if ("lensHeight" in next) {
@@ -2144,8 +2156,10 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         radius: surfaceOptions.radius ?? null,
         smoothing: smoothingOf(surfaceOptions.smoothing),
         material: surfaceOptions.material ?? null,
+        tintAmount: surfaceOptions.tintAmount,
         tint: surfaceOptions.tint ?? null,
         labelsInGlass: surfaceOptions.labelsInGlass ?? false,
+        compositeBackdrop: surfaceOptions.compositeBackdrop ?? false,
         bleed: surfaceOptions.bleed ?? null,
         overhang: surfaceOptions.overhang ?? 0,
         lensHeight: surfaceOptions.lensHeight ?? 0,
@@ -2316,7 +2330,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     configure(next) {
       if (next.material !== undefined) material = next.material;
       if ("preset" in next) preset = next.preset;
-      if ("tintAmount" in next) tintAmount = next.tintAmount;
+      if ("tintAmount" in next) sceneTintAmount = next.tintAmount;
       if ("clearStyle" in next) clearStyle = next.clearStyle;
       if (next.appearance !== undefined) appearanceOption = next.appearance;
       if (next.telemetry !== undefined) telemetry.setEnabled(next.telemetry);

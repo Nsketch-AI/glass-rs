@@ -1,5 +1,5 @@
 import { ClipGrid } from "./clip-grid";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import { GlassScene, GlassVideo, preloadGlass } from "@nsketch-ai/glass";
 import type { TintAmount } from "@nsketch-ai/glass";
@@ -69,6 +69,17 @@ function componentLink(entry: Entry, automatic: boolean, selection?: string) {
   if (selection && entry.controls.some((c) => c.key === "selection"))
     params.set("selection", selection);
   return "/liquid-glass/" + entry.id + (params.size ? "?" + params : "");
+}
+
+function TintIcon({ filled = false }: { filled?: boolean }) {
+  return (
+    <svg width="22" height="20" viewBox="0 0 22 20" fill="none"
+      stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+      <rect x="1" y="2.5" width="15" height="11" rx="5.5" />
+      <rect x="6" y="6.5" width="15" height="11" rx="5.5"
+        fill={filled ? "currentColor" : "none"} />
+    </svg>
+  );
 }
 
 const swatches = [
@@ -254,7 +265,9 @@ function App() {
           : bg === "light"
             ? "light"
             : "dark";
-  const showingGrid = videoMode && grid && entry.id === "segmented";
+  const canShowGrid = videoMode && __HAS_GRID__ &&
+    (entry.id === "segmented" || entry.id === "button");
+  const showingGrid = canShowGrid && grid;
   useEffect(() => {
     setPaused(false);
   }, [showingGrid, mode, clip, videoMode]);
@@ -540,7 +553,7 @@ function App() {
             {meter && <Meter />}
           </GlassScene>
         )}
-        {videoMode && entry.id === "segmented" && __HAS_GRID__ && (
+        {canShowGrid && (
           <div className="row playback">
             <span>Playback</span>
             <Choices
@@ -589,18 +602,24 @@ function App() {
                 {entry.id === "materials" ? "Regular tint" : "Glass tint"}
               </span>
               <div>
-                <input
-                  aria-label="Glass tint"
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={Math.round(amount * 100)}
-                  onChange={(e) =>
-                    setAmount(e.currentTarget.valueAsNumber / 100)
-                  }
-                />
-                <div>
+                <div className="tint-range">
+                  <TintIcon />
+                  <input
+                    aria-label="Glass tint"
+                    aria-valuetext={Math.round(amount * 100) + "%"}
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    style={{ "--fill": amount * 100 + "%" } as CSSProperties}
+                    value={Math.round(amount * 100)}
+                    onChange={(e) =>
+                      setAmount(e.currentTarget.valueAsNumber / 100)
+                    }
+                  />
+                  <TintIcon filled />
+                </div>
+                <div className="tint-stops">
                   {["Clear", "Default", "Tinted"].map((v, i) => (
                     <button
                       type="button"

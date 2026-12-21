@@ -587,3 +587,43 @@ test("Auto switches on the playing frames of one video without remounting the pi
     await page.evaluate(() => window.testVideo.stop());
   }
 });
+
+test("round feed button follows the slider without remounting the video", async ({ page }) => {
+  await page.goto("/liquid-glass/button?feed=grid&tint=0.8");
+  const icon = page.getByRole("button", { name: "Add", exact: true });
+  const slider = page.getByRole("slider", { name: "Glass tint" });
+  await expect(icon).toHaveAttribute("data-lg-icon-button", "live");
+  await expect(icon).toHaveCSS("backdrop-filter", /opacity\(0.9\)/);
+  await expect(slider).toHaveValue("80");
+  const grid = page.locator(".clip-grid");
+  if (await grid.count()) {
+    const playing = () => grid.evaluate((el) =>
+      [...el.querySelectorAll("video")].some(v => v.currentTime > 0 && !v.paused));
+    await expect.poll(playing).toBe(true);
+    const first = await grid.locator("video").first().elementHandle();
+    const before = await icon.boundingBox();
+    await grid.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    expect(await icon.boundingBox()).toEqual(before);
+    await slider.press("Home");
+    expect(await first.evaluate(v => v.isConnected)).toBe(true);
+    await expect.poll(playing).toBe(true);
+  } else {
+    await slider.press("Home");
+  }
+  await expect(icon).toHaveCSS("backdrop-filter", /opacity\(0.24\)/);
+  await expect(icon).toHaveCSS("color", "rgb(255, 255, 255)");
+  await slider.press("End");
+  await expect(icon).toHaveCSS("backdrop-filter", /opacity\(1\)/);
+  await page.getByRole("button", { name: "Default", exact: true }).click();
+  await expect(icon).toHaveCSS("backdrop-filter", /opacity\(0.7\)/);
+  await page.getByRole("button", { name: "Code", exact: true }).click();
+  await expect(page.locator("pre")).toContainText("GlassIconButton");
+  await expect(page.locator("pre")).toContainText("tintAmount={0.5}");
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  for (const name of ["iOS light", "iOS Auto", "Moerat"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await expect(icon).toHaveAttribute("data-lg-icon-button", "");
+    await expect(icon).toHaveCSS("backdrop-filter", "none");
+  }
+});

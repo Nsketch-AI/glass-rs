@@ -1,4 +1,5 @@
 import type { ComponentPropsWithRef, CSSProperties, ElementType, ReactElement, ReactNode, Ref } from "react";
+import type { TintAmount } from "../core/material.js";
 import type { Appearance, MaterialKind } from "../protocol.js";
 import type { RadiusSpec } from "../core/geometry.js";
 export interface GlassSurfaceOwnProps {
@@ -6,6 +7,8 @@ export interface GlassSurfaceOwnProps {
     enter?: boolean;
     /** Default: the scene's material. */
     material?: MaterialKind;
+    /** Regular glass tint, from 0 (clear) to 1 (tinted). Inherits the scene setting. */
+    tintAmount?: TintAmount;
     /** CSS color laid over the glass; its alpha is the strength. */
     tint?: string | null;
     /** "capsule", one radius or four. Default: the element's own border-radius. */
@@ -14,6 +17,9 @@ export interface GlassSurfaceOwnProps {
     smoothing?: number;
     /** Draw this surface's text and icons in the glass, so lenses magnify them. */
     labelsInGlass?: boolean;
+    /** Let CSS supply the frosted center and render only the rim on an ungrouped panel.
+     * Provide background and backdrop-filter on the surface. Keep labels in the DOM. */
+    compositeBackdrop?: boolean;
     /** How far the glass may draw outside the element, px. Default: room for its shadow. */
     bleed?: number;
     /** Glass floating above content (menus, popovers, dialogs). */

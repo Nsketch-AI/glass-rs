@@ -1,5 +1,6 @@
 import { useContext, useMemo, useRef } from "react";
 import type { ComponentPropsWithRef, KeyboardEvent, PointerEvent } from "react";
+import type { TintAmount } from "../core/material";
 import type { Appearance, MaterialKind, Rect } from "../protocol";
 import type { PressMachine } from "../motion/press";
 import type { RadiusSpec } from "../core/geometry";
@@ -34,6 +35,8 @@ export interface GlassButtonProps extends ComponentPropsWithRef<"button"> {
    */
   specular?: boolean;
   material?: MaterialKind;
+  /** Regular glass tint, from 0 (clear) to 1 (tinted). Inherits the scene setting. */
+  tintAmount?: TintAmount;
   tint?: string | null;
   /** Default: the button's own border-radius. */
   radius?: RadiusSpec;
@@ -53,6 +56,7 @@ export interface GlassButtonProps extends ComponentPropsWithRef<"button"> {
 export function GlassButton({
   specular,
   material,
+  tintAmount,
   tint,
   radius,
   labelsInGlass,
@@ -83,6 +87,7 @@ export function GlassButton({
     specular,
     radius,
     material,
+    tintAmount,
     tint,
     labelsInGlass,
     bleed,
