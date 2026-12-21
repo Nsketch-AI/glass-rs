@@ -5,6 +5,7 @@ export function selectionStyle(value?: string | null) {
 
 export const layouts = {
   period: ["Day", "Week", "Month"],
+  photos: ["Years", "Months", "All"],
   feed: ["Keshin", "Agent"],
   categories: [
     "Nsketch",
@@ -21,15 +22,23 @@ export const layouts = {
 
 export function segments(layout?: string, reference?: string) {
   const labels = layouts[layout as keyof typeof layouts] ?? layouts.period;
-  const selected = labels === layouts.period ? "Week" : labels[0]!;
-  const scrollable = labels === layouts.categories;
-  const label = scrollable
-    ? "Categories"
+  const photos = labels === layouts.photos;
+  const selected = photos
+    ? "Months"
     : labels === layouts.period
-      ? "Period"
-      : "Feed";
-  const style =
-    labels === layouts.period
+      ? "Week"
+      : labels[0]!;
+  const scrollable = labels === layouts.categories;
+  const label = photos
+    ? "Photo period"
+    : scrollable
+      ? "Categories"
+      : labels === layouts.period
+        ? "Period"
+        : "Feed";
+  const style = photos
+    ? { width: "min(260px, 94%)" }
+    : labels === layouts.period
       ? reference === "240"
         ? { width: "min(240px, 100%)" }
         : undefined

@@ -47,6 +47,8 @@ export interface AdaptInput {
     readonly appearance: Appearance;
     /** Whether the surface may flip (regular, small, not floating, appearance not pinned). */
     readonly flips: boolean;
+    /** The light bottom toolbar tolerates dimmer media before changing tone. */
+    readonly toolbar?: boolean;
     /** The tone a strong tint calls for (`tintTone`), which no backdrop overrides. */
     readonly tintTone?: Appearance | null;
 }
@@ -125,4 +127,4 @@ export declare function mixMaterials(light: Material, dark: Material, mix: numbe
  */
 export declare function adaptMaterial(material: Material, levels: BackdropLevels | null, tone: Appearance,
 /** How far the labels are light (see `AdaptState.labels`); the tone's by default. */
-labels?: number): Material;
+labels?: number, toolbar?: boolean): Material;

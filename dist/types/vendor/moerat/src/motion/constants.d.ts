@@ -188,13 +188,6 @@ export declare const iosLens: {
     };
     readonly fillFade: SpringParams;
     readonly fillReturn: SpringParams;
-    readonly settle: {
-        readonly start: 0.15;
-        readonly peak: 0.222;
-        readonly end: 0.43;
-        readonly fillDip: 0.26;
-        readonly labelDim: 0.145;
-    };
     readonly endCompression: 0.065;
     readonly outsetAlong: 0.43;
     readonly outsetAcross: number;

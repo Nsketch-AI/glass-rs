@@ -42,6 +42,9 @@ export const tripwireClass = "lg-tripwire";
 export const freshClass = "lg-fresh";
 
 const css = `
+/* Keep a page-wide :focus-visible rule from drawing a second, square
+   outline inside a capsule that already supplies its own focus ring. */
+[data-lg-field=composer]>input:focus-visible,[data-lg-field=search]:has(>[data-lg-search-ring])>input:focus-visible{outline:none}
 [data-lg-canvas]{position:absolute;display:block;z-index:-1;pointer-events:none;margin:0;padding:0;border:0;max-width:none;max-height:none;background:none}
 [data-lg-surface]{isolation:isolate}
 .${boostClass}{position:fixed;top:0;left:0;width:1px;height:1px;pointer-events:none}
@@ -126,8 +129,15 @@ const css = `
   color:white;letter-spacing:-.08px;column-gap:4px
 }
 [data-lg-segmented][data-lg-ios=light]{color:black;--lg-segment-selected-color:#000}
+[data-lg-segmented][data-lg-track=toolbar]{
+  --lg-segment-height:40px;--lg-segmented-padding:4px;--lg-segment-padding:4px;
+  font-size:15px;font-weight:450;column-gap:8px;letter-spacing:-.3px;
+  box-shadow:0 5px 12px rgb(0 0 0 / .045),inset 0 3px 9px rgb(0 0 0 / .035)
+}
 [data-lg-ios] [data-lg-segment]{padding-block:1px 0}
 [data-lg-ios] [data-lg-segment][data-selected]{font-weight:550;letter-spacing:.04px}
+[data-lg-track=toolbar][data-lg-ios] [data-lg-segment]{padding-block:0}
+[data-lg-track=toolbar][data-lg-ios] [data-lg-segment][data-selected]{font-weight:inherit;letter-spacing:inherit}
 /* Let the browser composite moving media in the flat center. The canvas
    carries the refracted rim, lifted lens, pill, and shadows above it. */
 [data-lg-segmented][data-lg-backdrop]{
@@ -148,10 +158,15 @@ const css = `
 [data-lg-segmented][data-lg-selection=neutral][data-lg-appearance=light]{--_lg-selection:#000}
 [data-lg-segmented][data-lg-selection=blue]{--_lg-selection:#0091ff}
 [data-lg-segmented][data-lg-selection=blue][data-lg-appearance=light]{--_lg-selection:#0066d3}
+[data-lg-track=toolbar][data-lg-ios][data-lg-selection=neutral]{--_lg-selection:var(--lg-segment-selected-color)}
+[data-lg-track=toolbar][data-lg-ios=dark][data-lg-selection=blue]{--_lg-selection:#0091ff}
+[data-lg-track=toolbar][data-lg-ios=light][data-lg-selection=blue]{--_lg-selection:#0066d3}
 [data-lg-selection=neutral][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(235 235 245 / .30)}
 [data-lg-selection=neutral][data-lg-fallback][data-lg-appearance=light] [data-lg-segment][data-selected]{background:white}
 [data-lg-selection=blue][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .34)}
 [data-lg-selection=blue][data-lg-fallback][data-lg-appearance=light] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .075)}
+[data-lg-segmented][data-lg-fallback][data-lg-recessed][data-lg-ios] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .34)}
+[data-lg-segmented][data-lg-fallback][data-lg-recessed][data-lg-ios=light] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .075)}
 :where([data-lg-segment]):disabled{cursor:default;opacity:var(--lg-disabled-opacity,.45)}
 :where([data-lg-segmented]):active [data-lg-segment]:focus,[data-lg-segment]:focus:not(:focus-visible){outline:none}
 @media(hover:hover) and (pointer:fine){
@@ -273,15 +288,12 @@ const css = `
  :where([data-lg-dot])::after{transition:transform 180ms ease-out,opacity 150ms ease-out}
  :where([data-lg-pages]:active){transform:scale(1.06)}
  :where([data-lg-pages]){transition:transform 200ms ease-out}
- :where([data-lg-tabbar][data-minimizable]){transition:width 320ms cubic-bezier(.2,.82,.22,1)}
+ /* Only the CSS fallback resizes. The renderer folds the glass and its labels together. */
+ :where([data-lg-tabbar][data-lg-fallback][data-minimizable]){transition:width 320ms cubic-bezier(.2,.82,.22,1)}
  @keyframes lg-tab-reveal{0%,10%{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
- :where([data-lg-tabbar][data-expanding] :is([data-lg-tab-label],[data-lg-tab]:not([data-selected])>[data-lg-tab-icon])){animation:lg-tab-reveal 160ms ease-out}
- :where([data-lg-tabbar][data-minimizable] [data-selected]>[data-lg-tab-icon]){transition:transform 180ms cubic-bezier(.2,.82,.22,1)}
- :where([data-lg-tabbar][data-minimized] [data-lg-tab-label]){transition:opacity 90ms ease-out}
- /* On touch screens the glass itself folds (see tabbar-fold.ts). */
- @media(pointer:coarse){
-  :where([data-lg-tabbar]:not([data-lg-fallback])),:where([data-lg-tabbar]:not([data-lg-fallback]) :is([data-lg-tab-icon],[data-lg-tab-label])){transition:none}
- }
+ :where([data-lg-tabbar][data-lg-fallback][data-expanding] :is([data-lg-tab-label],[data-lg-tab]:not([data-selected])>[data-lg-tab-icon])){animation:lg-tab-reveal 160ms ease-out}
+ :where([data-lg-tabbar][data-lg-fallback][data-minimizable] [data-selected]>[data-lg-tab-icon]){transition:transform 180ms cubic-bezier(.2,.82,.22,1)}
+ :where([data-lg-tabbar][data-lg-fallback][data-minimized] [data-lg-tab-label]){transition:opacity 90ms ease-out}
 }
 :where([data-lg-tabbar][data-minimized] [data-lg-tab-label]){opacity:0}
 :where([data-lg-tabbar][data-minimized] [data-lg-tab-icon]){transform:translateY(calc((12px + var(--lg-tab-gap,1px))/2))}

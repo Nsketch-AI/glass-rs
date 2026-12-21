@@ -70,7 +70,7 @@ export function trackStyle(
   floating: boolean,
   value?: TintAmount,
   tint?: string | null,
-  track: "picker" | "glass" = "picker",
+  style: "picker" | "glass" | "toolbar" = "picker",
 ): CSSProperties {
   const t =
     typeof value === "number" && Number.isFinite(value)
@@ -80,6 +80,7 @@ export function trackStyle(
         : value === "tinted"
           ? 1
           : 0.5;
+  const track = style === "toolbar" ? "glass" : style;
   const black = trackTone(light, track, t, 0);
   const gray = trackTone(light, track, t, 1);
   const white = trackTone(light, track, t, 2);
@@ -87,7 +88,10 @@ export function trackStyle(
   const fill = black / alpha;
   const brightness = (gray - black) / 128 / (1 - alpha);
   const blur = sample(t, 5, 10, 16);
-  const chroma = track === "glass"
+  // The light bottom toolbar keeps saturated colors through the frost.
+  const chroma = style === "toolbar" && light
+    ? sample(t, 2.35, 2.15, 1.06)
+    : track === "glass"
     ? sample(t, 1.20, 1.03, 0.60)
     : light ? sample(t, 1.60, 1.74, 1.04) : sample(t, 1.33, 1.33, 0.87);
   return {

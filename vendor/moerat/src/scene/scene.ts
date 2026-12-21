@@ -154,8 +154,8 @@ export interface SurfaceOptions {
   /** The shadow will lift (a menu's button): keep room for a floating shadow from the start. */
   readonly liftable?: boolean;
   /**
-   * On touch screens, keep the canvas as it is when the element gets smaller, for glass that
-   * grows back. Safari can show a resized canvas's picture in its old box for a frame.
+   * Keep the canvas in place when the element gets smaller, for glass that grows back.
+   * A browser can show a resized canvas's picture in its old box for a frame.
    */
   readonly steady?: boolean;
 }
@@ -574,6 +574,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     kind: record.options.material ?? material,
     appearance: lookOf(record),
     flips: flipsOf(record),
+    toolbar: record.element.dataset.lgTrack === "toolbar",
     tintTone: resolvedTintOf(record).tone,
   });
 
@@ -1083,11 +1084,23 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       presentedFrame >= record.labelsFrom
     ) {
       record.labelsShown = true;
-      record.element.setAttribute("data-lg-labels", "");
-      if (record.element.hasAttribute("data-lg-ink")) {
-        record.element.removeAttribute("data-lg-ink");
-        capture?.invalidate(record.element);
-      }
+      const { element, labelsFrom } = record;
+      const handoff = () => {
+        // A second fold or unmount may have superseded this presentation.
+        if (destroyed || error || surfaces.get(element) !== record ||
+            record.labelsFrom !== labelsFrom || !record.options.labelsInGlass) return;
+        element.setAttribute("data-lg-labels", "");
+        if (element.hasAttribute("data-lg-ink")) {
+          element.removeAttribute("data-lg-ink");
+          capture?.invalidate(element);
+        }
+      };
+      // On expand the offscreen canvas keeps its original size, so the
+      // geometry poll can't detect when its label pixels reach the screen.
+      // Leave the aligned DOM icons through one complete compositor paint.
+      if (record.options.steady && element.hasAttribute("data-lg-ink"))
+        requestAnimationFrame(() => requestAnimationFrame(handoff));
+      else handoff();
     }
     return true;
   }
@@ -1272,7 +1285,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     record.visible = true;
     const sizeChanged = width !== record.size.width || height !== record.size.height;
     if (sizeChanged) {
-      if (record.options.steady && touchQuery.matches && record.placed) {
+      if (record.options.steady && record.placed) {
         const [top, right, bottom, left] = record.room ?? record.placedBleed;
         record.room = [
           top,
@@ -1294,10 +1307,11 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       record.styleDirty = false;
       record.host = clipsContent(style) && style.position !== "sticky" ? "sibling" : "child";
       record.style = record.host === "sibling" ? style : null;
-      if (!touchQuery.matches) record.offset = { left: element.offsetLeft, top: element.offsetTop };
+      if (!touchQuery.matches && !record.options.steady)
+        record.offset = { left: element.offsetLeft, top: element.offsetTop };
     }
     // Every time, so a change of size is compared with where the surface last was.
-    if (touchQuery.matches) {
+    if (touchQuery.matches || record.options.steady) {
       if (sizeChanged) holdPicture(record, (write) => writes.push(write));
       record.offset = { left: element.offsetLeft, top: element.offsetTop };
     }
@@ -1330,7 +1344,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
    */
   const holdPicture = (record: SurfaceRecord, write: (change: () => void) => void) => {
     const { canvas, element, offset } = record;
-    if (!touchQuery.matches || record.host !== "child" || !record.placed) return;
+    if ((!touchQuery.matches && !record.options.steady) || record.host !== "child" || !record.placed) return;
     const dx = element.offsetLeft - offset.left;
     const dy = element.offsetTop - offset.top;
     if (!dx && !dy) return;
@@ -1428,7 +1442,10 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         });
       // A small regular surface shows the glass its backdrop calls for, cross-fading on a flip.
       const base = flipping ? mixMaterials(resolve("light"), resolve("dark"), mix) : resolve(look);
-      const adapted = adaptMaterial(base, levels, tone, adapts ? labels : undefined);
+      const adapted = adaptMaterial(
+        base, levels, tone, adapts ? labels : undefined,
+        record.element.dataset.lgTrack === "toolbar" && !!record.options.body && look === "light",
+      );
       record.material = exiting ? { ...adapted, shadow: null } : adapted;
       record.materialKey = key;
       // The bleed is sized for the deepest shadow the surface can adapt to, so it doesn't change
@@ -2078,9 +2095,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           record.labelsShown = false;
           record.labelsFrom = 0;
           element.removeAttribute("data-lg-labels");
-          // The native labels keep their selection color until the glass shows its own: on a
-          // phone that is long enough to see them without it.
-          element.toggleAttribute("data-lg-ink", o.labelsInGlass && touchQuery.matches);
+          // Keep the selection color through the handoff to the worker's first label frame.
+          element.toggleAttribute("data-lg-ink", o.labelsInGlass && (touchQuery.matches || o.steady));
           capture?.invalidate(element);
         }
         record.material = null;

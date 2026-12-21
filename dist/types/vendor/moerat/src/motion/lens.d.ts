@@ -26,8 +26,6 @@ export interface LensFrame {
     readonly barLight: number;
     readonly pill: Rect;
     readonly pillAlpha: number;
-    /** Brief attenuation of the selected label as the iOS picker lands. */
-    readonly labelDim?: number;
     readonly lens: Rect;
     readonly lensAlpha: number;
     /** 0..1: how lifted the lens is (drives magnification and shadow). */
@@ -76,7 +74,7 @@ export interface LensMachine {
  * "tabBar": a floating tab bar (the bar swells, the lens trails the finger on a soft spring and
  * squashes with speed). "segmented": a segmented control (`segmentedLens`).
  */
-export type LensProfile = "tabBar" | "segmented" | "ios";
+export type LensProfile = "tabBar" | "segmented" | "ios" | "iosToolbar";
 export declare function createLensMachine(initial: LensLayout, selected: number, options?: {
     reducedMotion?: () => boolean;
     profile?: LensProfile;

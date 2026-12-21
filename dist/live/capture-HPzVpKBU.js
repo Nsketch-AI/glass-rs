@@ -1,4 +1,5 @@
-import { a as e, c as t, i as n, n as r, r as i } from "./segment-density-BC1mi86t.js";
+import { n as e } from "./stacking-CzR2aiTz.js";
+import { a as t, i as n, n as r, r as i } from "./segment-density-BzVzsIKi.js";
 //#region vendor/moerat/src/frame-source.ts
 var a = (e) => "displayWidth" in e ? e.displayWidth : e.width, o = (e) => "displayHeight" in e ? e.displayHeight : e.height, s;
 function c(e, t) {
@@ -237,15 +238,15 @@ function S(e, t, n, r, i) {
 	};
 }
 var C = (e) => /^-?[\d.]+(?:e-?\d+)?(px)?$/i.test(e);
-function w(t, n) {
-	if (t === "none" || t === "") return [];
+function w(e, n) {
+	if (e === "none" || e === "") return [];
 	let r = [];
-	for (let i of _(t, ",")) {
-		let t = _(i, " ");
-		if (t.includes("inset")) continue;
+	for (let i of _(e, ",")) {
+		let e = _(i, " ");
+		if (e.includes("inset")) continue;
 		let a = [], o = "";
-		for (let e of t) C(e) ? a.push(g(e) * n) : o = o ? `${o} ${e}` : e;
-		let s = e(o || "currentcolor");
+		for (let t of e) C(t) ? a.push(g(t) * n) : o = o ? `${o} ${t}` : t;
+		let s = t(o || "currentcolor");
 		!s || s[3] <= 0 || a.length < 2 || r.push({
 			x: a[0] ?? 0,
 			y: a[1] ?? 0,
@@ -256,17 +257,17 @@ function w(t, n) {
 	}
 	return r;
 }
-function T(t) {
-	if (t === "none" || t === "") return [];
+function T(e) {
+	if (e === "none" || e === "") return [];
 	let n = [];
-	for (let r of _(t, ",")) {
-		let t = [], i = "";
-		for (let e of _(r, " ")) C(e) ? t.push(g(e)) : i = i ? `${i} ${e}` : e;
-		let a = e(i || "currentcolor");
+	for (let r of _(e, ",")) {
+		let e = [], i = "";
+		for (let t of _(r, " ")) C(t) ? e.push(g(t)) : i = i ? `${i} ${t}` : t;
+		let a = t(i || "currentcolor");
 		!a || a[3] <= 0 || n.push([
-			t[0] ?? 0,
-			t[1] ?? 0,
-			Math.max(0, t[2] ?? 0),
+			e[0] ?? 0,
+			e[1] ?? 0,
+			Math.max(0, e[2] ?? 0),
 			i
 		]);
 	}
@@ -1024,12 +1025,12 @@ var Oe = {
 	"150%": "extra-expanded",
 	"200%": "ultra-expanded"
 };
-function ke(t, n) {
-	let r = t.webkitTextFillColor || t.color, i = e(r);
+function ke(e, n) {
+	let r = e.webkitTextFillColor || e.color, i = t(r);
 	if (!i || i[3] <= 0) return null;
-	let a = g(t.fontSize);
+	let a = g(e.fontSize);
 	if (!(a > 0)) return null;
-	let o = t.fontStyle.startsWith("oblique") ? "oblique" : t.fontStyle, s = t.fontVariantCaps || "normal", c = Oe[t.fontStretch] ?? (t.fontStretch.endsWith("%") ? "normal" : t.fontStretch || "normal"), l = t.fontWeight, u = `${o} ${s === "small-caps" ? "small-caps " : ""}${l} ${a}px ${t.fontFamily}`, d = t.letterSpacing === "normal" ? 0 : g(t.letterSpacing), f = t.wordSpacing === "normal" ? 0 : g(t.wordSpacing), p = t.textAlign, m = p === "justify", h = t.whiteSpace, _ = t.textTransform, v = t.direction === "rtl" ? "rtl" : "ltr", y = t.fontKerning || "auto", b = T(t.textShadow), x = Number.parseFloat(t.tabSize) || 8, S = n.map((e) => `${e.underline ? "u" : ""}${e.overline ? "o" : ""}${e.lineThrough ? "s" : ""}${e.color}/${e.thickness}/${e.offset}`).join(";");
+	let o = e.fontStyle.startsWith("oblique") ? "oblique" : e.fontStyle, s = e.fontVariantCaps || "normal", c = Oe[e.fontStretch] ?? (e.fontStretch.endsWith("%") ? "normal" : e.fontStretch || "normal"), l = e.fontWeight, u = `${o} ${s === "small-caps" ? "small-caps " : ""}${l} ${a}px ${e.fontFamily}`, d = e.letterSpacing === "normal" ? 0 : g(e.letterSpacing), f = e.wordSpacing === "normal" ? 0 : g(e.wordSpacing), p = e.textAlign, m = p === "justify", h = e.whiteSpace, _ = e.textTransform, v = e.direction === "rtl" ? "rtl" : "ltr", y = e.fontKerning || "auto", b = T(e.textShadow), x = Number.parseFloat(e.tabSize) || 8, S = n.map((e) => `${e.underline ? "u" : ""}${e.overline ? "o" : ""}${e.lineThrough ? "s" : ""}${e.color}/${e.thickness}/${e.offset}`).join(";");
 	return {
 		font: u,
 		size: a,
@@ -1575,13 +1576,13 @@ function Mt(e, t) {
 	let r = Number.parseFloat(e);
 	return Number.isFinite(r) && r === 0 ? 0 : null;
 }
-function Nt(t, n) {
+function Nt(e, n) {
 	let r = [];
-	for (let i of t) {
-		let t = _(i, " "), a = [];
-		for (; t.length > 1 && At.test(t[t.length - 1] ?? "");) a.unshift(t.pop() ?? "");
-		if (t.length === 1 && At.test(t[0] ?? "")) continue;
-		let o = e(t.join(" "));
+	for (let i of e) {
+		let e = _(i, " "), a = [];
+		for (; e.length > 1 && At.test(e[e.length - 1] ?? "");) a.unshift(e.pop() ?? "");
+		if (e.length === 1 && At.test(e[0] ?? "")) continue;
+		let o = t(e.join(" "));
 		if (o) {
 			a.length || r.push({
 				color: o,
@@ -2217,10 +2218,10 @@ var gn = class {
 			!r && c && c.parent === e && pn(c.input, n) ? (this.reconcile(c), e.children.push(c)) : e.children.push(this.walk(s, n, e, !0));
 		}
 	}
-	box(t, n, r, a, o, s, c, l, u) {
-		let d = e(n.backgroundColor) ?? i, f = i;
-		for (let t = 0; t < 4; t += 1) if (!((a[t] ?? 0) <= 0)) {
-			f = e(t === 0 ? n.borderTopColor : t === 1 ? n.borderRightColor : t === 2 ? n.borderBottomColor : n.borderLeftColor) ?? i;
+	box(e, n, r, a, o, s, c, l, u) {
+		let d = t(n.backgroundColor) ?? i, f = i;
+		for (let e = 0; e < 4; e += 1) if (!((a[e] ?? 0) <= 0)) {
+			f = t(e === 0 ? n.borderTopColor : e === 1 ? n.borderRightColor : e === 2 ? n.borderBottomColor : n.borderLeftColor) ?? i;
 			break;
 		}
 		let p = f[3] > 0, m = u ? [] : w(n.boxShadow, c);
@@ -2244,33 +2245,33 @@ var gn = class {
 		});
 		if (u) {
 			if (d[3] <= 0) return;
-			let e = g(this.key(t.el, an), {
+			let t = g(this.key(e.el, an), {
 				x: 0,
 				y: 0,
 				width: innerWidth,
 				height: innerHeight
 			}, h);
-			e.scroller = 1, e.clip = 0, e.kind === "box" && (e.border = [
+			t.scroller = 1, t.clip = 0, t.kind === "box" && (t.border = [
 				0,
 				0,
 				0,
 				0
-			]), this.adopt(e, t);
+			]), this.adopt(t, e);
 			return;
 		}
 		if (s === "inline") {
-			let e = t.el.getClientRects();
-			if (e.length > 1) {
-				for (let r = 0; r < e.length; r += 1) {
-					let i = e[r];
+			let t = e.el.getClientRects();
+			if (t.length > 1) {
+				for (let r = 0; r < t.length; r += 1) {
+					let i = t[r];
 					if (!i || i.width <= 0 || i.height <= 0) continue;
 					let a = this.frames.normalise(i, o.scroller);
-					this.adopt(g(this.key(t.el, cn(r)), a, b(n, a.width / c, a.height / c, c)), t);
+					this.adopt(g(this.key(e.el, cn(r)), a, b(n, a.width / c, a.height / c, c)), e);
 				}
 				return;
 			}
 		}
-		r.width <= 0 || r.height <= 0 || this.adopt(g(this.key(t.el, an), r, l()), t);
+		r.width <= 0 || r.height <= 0 || this.adopt(g(this.key(e.el, an), r, l()), e);
 	}
 	background(e, t, n, r, i, a, o, s) {
 		if (r.width <= 0 || r.height <= 0) return;
@@ -2402,20 +2403,20 @@ var gn = class {
 			record: s
 		}), g;
 	}
-	marker(t, n, r, a, o, s) {
+	marker(e, n, r, a, o, s) {
 		let c = n.listStyleType;
 		if (c === "none") return;
-		let l = ke(getComputedStyle(t.el, "::marker"), []) ?? ke(n, []);
+		let l = ke(getComputedStyle(e.el, "::marker"), []) ?? ke(n, []);
 		if (!l) return;
-		let u = Re(l), d = r.y + a[0] + g(n.paddingTop) * s, f = (u.ascent + u.descent) * s, p = yn(t.el);
+		let u = Re(l), d = r.y + a[0] + g(n.paddingTop) * s, f = (u.ascent + u.descent) * s, p = yn(e.el);
 		if (p) {
 			this.range.selectNodeContents(p);
 			let e = Be(this.range.getClientRects())[0];
 			e && (d = e.top + this.frames.chain(o.scroller).y, f = e.bottom - e.top);
 		}
-		let m = n.listStylePosition === "inside", _ = n.direction === "rtl", v = r.x + a[3] + g(n.paddingLeft) * s, y = r.x + r.width - a[1] - g(n.paddingRight) * s, b = this.key(t.el, sn);
+		let m = n.listStylePosition === "inside", _ = n.direction === "rtl", v = r.x + a[3] + g(n.paddingLeft) * s, y = r.x + r.width - a[1] - g(n.paddingRight) * s, b = this.key(e.el, sn);
 		if (c === "disc" || c === "circle" || c === "square") {
-			let n = u.ascent, r = (n * 2 / 3 + 1) / 2, a = d + f * (n / (n + u.descent || 1)), p = l.size * .78, g = r * s, x = _ ? m ? y - g : y + p * s : m ? v : v - (r + p) * s, S = a - n / 2 * s, C = e(l.color) ?? i, w = c === "circle", T = Math.max(1, r / 5) * s;
+			let n = u.ascent, r = (n * 2 / 3 + 1) / 2, a = d + f * (n / (n + u.descent || 1)), p = l.size * .78, g = r * s, x = _ ? m ? y - g : y + p * s : m ? v : v - (r + p) * s, S = a - n / 2 * s, C = t(l.color) ?? i, w = c === "circle", T = Math.max(1, r / 5) * s;
 			this.adopt({
 				kind: "box",
 				key: b,
@@ -2447,18 +2448,18 @@ var gn = class {
 				],
 				borderColor: w ? C : i,
 				shadows: []
-			}, t);
+			}, e);
 			return;
 		}
-		let x = Cn(t.el, c);
+		let x = Cn(e.el, c);
 		if (!x) return;
 		let S = X(x, l) * s, C = X(" ", l) * s, w = _ ? m ? y - S : y + C : m ? v : v - C - S, T = this.run(b, x, l, {
 			x: w,
 			y: d,
 			width: S,
 			height: f
-		}, s, o, !1, t);
-		T && this.adopt(T, t);
+		}, s, o, !1, e);
+		T && this.adopt(T, e);
 	}
 	content(e, t, n, r, i, a, o, s) {
 		let c = e.el, l = () => S(r, i[0] + g(t.paddingTop) * o, i[1] + g(t.paddingRight) * o, i[2] + g(t.paddingBottom) * o, i[3] + g(t.paddingLeft) * o), u = (e) => x(s(), e.y - r.y, r.x + r.width - e.x - e.width, r.y + r.height - e.y - e.height, e.x - r.x);
@@ -2761,10 +2762,10 @@ var $ = (e) => {
 	let t = e.parentNode;
 	return t instanceof ShadowRoot ? t.host : null;
 };
-function An(e, n, r) {
+function An(t, n, r) {
 	let i = n.telemetry, a = r.backdrop, o = !1, s = !0, c = new F(), l = new m((e) => {
 		u.ready(e), n.requestFrame();
-	}), u = new re(l), d = new be(l, () => n.requestFrame(), (e) => Te(e)), f = /* @__PURE__ */ new Map(), p = /* @__PURE__ */ new Set(), h = /* @__PURE__ */ new Set(), g = /* @__PURE__ */ new Set(), _ = /* @__PURE__ */ new Set(), v = /* @__PURE__ */ new WeakSet(), y = /* @__PURE__ */ new WeakSet(), b = /* @__PURE__ */ new WeakSet(), x = new AbortController(), S = x.signal, C = new gn(e, c, l, u, {
+	}), u = new re(l), d = new be(l, () => n.requestFrame(), (e) => Te(e)), f = /* @__PURE__ */ new Map(), p = /* @__PURE__ */ new Set(), h = /* @__PURE__ */ new Set(), g = /* @__PURE__ */ new Set(), _ = /* @__PURE__ */ new Set(), v = /* @__PURE__ */ new WeakSet(), y = /* @__PURE__ */ new WeakSet(), b = /* @__PURE__ */ new WeakSet(), x = new AbortController(), S = x.signal, C = new gn(t, c, l, u, {
 		surfaceOf: (e) => n.surfaceOf(e),
 		sourceOf: (e, t) => d.resourceOf(e, t),
 		loaded: (e) => {
@@ -2778,11 +2779,11 @@ function An(e, n, r) {
 		},
 		tainted: () => i.tick("page.capture.tainted")
 	});
-	function w(t, n) {
-		if (o || !t) return null;
-		let r = t.nodeType === 1 ? t : t instanceof ShadowRoot ? t.host : t.parentElement, i = n;
+	function w(e, n) {
+		if (o || !e) return null;
+		let r = e.nodeType === 1 ? e : e instanceof ShadowRoot ? e.host : e.parentElement, i = n;
 		for (; r && !C.records.has(r);) r = $(r), i = "shallow";
-		return r ? (f.get(r) !== "deep" && f.set(r, i), r) : C.records.has(e) ? null : (f.set(e, "deep"), e);
+		return r ? (f.get(r) !== "deep" && f.set(r, i), r) : C.records.has(t) ? null : (f.set(t, "deep"), t);
 	}
 	let T = null, E = typeof requestIdleCallback == "function";
 	function D() {
@@ -2829,16 +2830,16 @@ function An(e, n, r) {
 		}
 		B.clear();
 	}
-	function ne(e, n, r) {
-		if (!(e instanceof HTMLElement)) return !1;
-		let i = C.records.get(e);
+	function ne(t, n, r) {
+		if (!(t instanceof HTMLElement)) return !1;
+		let i = C.records.get(t);
 		if (!i) return !1;
-		if (r === "style" && i.state !== "hidden" && z(i) && t(n, e.getAttribute("style"))) {
+		if (r === "style" && i.state !== "hidden" && z(i) && e(n, t.getAttribute("style"))) {
 			if (i.state === "culled") return B.add(i), !0;
-			if (I.has(e)) return !0;
+			if (I.has(t)) return !0;
 		}
 		if (i.state !== "drawn" || !z(i)) return !1;
-		let a = getComputedStyle(e), o = [
+		let a = getComputedStyle(t), o = [
 			a.display,
 			a.visibility,
 			a.opacity,
@@ -2856,10 +2857,10 @@ function An(e, n, r) {
 			a.overflow,
 			a.zIndex,
 			a.position,
-			e.offsetWidth,
-			e.offsetHeight
-		].join("|"), s = I.get(e);
-		return I.set(e, o), s === o;
+			t.offsetWidth,
+			t.offsetHeight
+		].join("|"), s = I.get(t);
+		return I.set(t, o), s === o;
 	}
 	let H = new MutationObserver((e) => {
 		let t = !1;
@@ -2882,26 +2883,26 @@ function An(e, n, r) {
 		}
 		t && D();
 	});
-	H.observe(e, P);
+	H.observe(t, P);
 	let ie = new MutationObserver(() => {
-		w(e, "deep"), D();
+		w(t, "deep"), D();
 	});
-	for (let t of [document.documentElement, document.body]) t && !e.contains(t) && t !== e && ie.observe(t, {
+	for (let e of [document.documentElement, document.body]) e && !t.contains(e) && e !== t && ie.observe(e, {
 		attributes: !0,
 		attributeFilter: On
 	});
-	let U = typeof ResizeObserver < "u" ? new ResizeObserver((t) => {
+	let U = typeof ResizeObserver < "u" ? new ResizeObserver((e) => {
 		let n = !1;
-		for (let r of t) {
+		for (let r of e) {
 			if (!y.has(r.target)) {
 				y.add(r.target);
 				continue;
 			}
-			n = w(r.target, r.target === e ? "deep" : "shallow") !== null || n;
+			n = w(r.target, r.target === t ? "deep" : "shallow") !== null || n;
 		}
 		n && D();
 	}) : null;
-	v.add(e), U?.observe(e);
+	v.add(t), U?.observe(t);
 	let W = (e, t, n) => e.addEventListener(t, n, {
 		capture: !0,
 		passive: !0,
@@ -2913,7 +2914,7 @@ function An(e, n, r) {
 		let t = G(e);
 		t && !K(t) && w(t, "deep") && D();
 	};
-	for (let t of [
+	for (let e of [
 		"load",
 		"error",
 		"input",
@@ -2921,7 +2922,7 @@ function An(e, n, r) {
 		"toggle",
 		"focusin",
 		"focusout"
-	]) W(e, t, ae);
+	]) W(t, e, ae);
 	let oe = (e) => {
 		!e || K(e) || (g.add(e), n.requestFrame());
 	}, se = (e) => {
@@ -2929,22 +2930,22 @@ function An(e, n, r) {
 		let t = w(e, "deep");
 		t && (h.add(t), D(), n.requestFrame());
 	};
-	W(e, "transitionrun", (e) => oe(G(e))), W(e, "animationstart", (e) => oe(G(e)));
-	for (let t of [
+	W(t, "transitionrun", (e) => oe(G(e))), W(t, "animationstart", (e) => oe(G(e)));
+	for (let e of [
 		"transitionend",
 		"transitioncancel",
 		"animationend",
 		"animationcancel"
-	]) W(e, t, (e) => se(G(e)));
+	]) W(t, e, (e) => se(G(e)));
 	let ce = /* @__PURE__ */ new WeakSet();
 	function le() {
-		let t = n.scriptedAnimations ? n.scriptedAnimations() : null;
-		if (t === null && typeof e.getAnimations != "function") return;
-		let r = t ?? e.getAnimations({ subtree: !0 });
+		let e = n.scriptedAnimations ? n.scriptedAnimations() : null;
+		if (e === null && typeof t.getAnimations != "function") return;
+		let r = e ?? t.getAnimations({ subtree: !0 });
 		for (let n of r) {
 			if ("animationName" in n || "transitionProperty" in n || ce.has(n) || n.playState !== "running") continue;
 			let r = n.effect instanceof KeyframeEffect ? n.effect.target : null;
-			if (t !== null && r && e !== document.body && !e.contains(r) || (ce.add(n), !r || K(r))) continue;
+			if (e !== null && r && t !== document.body && !t.contains(r) || (ce.add(n), !r || K(r))) continue;
 			oe(r);
 			let i = () => se(r);
 			n.addEventListener("finish", i, {
@@ -2959,17 +2960,17 @@ function An(e, n, r) {
 			});
 		}
 	}
-	let ue = (t) => {
-		let n = G(t);
+	let ue = (e) => {
+		let n = G(e);
 		if (!n || K(n)) return;
-		let r = t.relatedTarget, i = n;
+		let r = e.relatedTarget, i = n;
 		if (r instanceof Node) {
-			let t = 0;
-			for (let a = $(n); a && a !== e && !a.contains(r) && t < Dn; a = $(a)) i = a, t += 1;
+			let e = 0;
+			for (let a = $(n); a && a !== t && !a.contains(r) && e < Dn; a = $(a)) i = a, e += 1;
 		}
 		w(i, "deep") && D();
 	};
-	W(e, "pointerover", ue), W(e, "pointerout", ue);
+	W(t, "pointerover", ue), W(t, "pointerout", ue);
 	let de = (e) => {
 		e.moved = !0;
 		for (let t of e.sticky) _.add(t);
@@ -2980,7 +2981,7 @@ function An(e, n, r) {
 		let r = c.scrollerFor(t);
 		r ? de(r) : C.records.has(t) && w(t, "deep") && (p.add(t), n.onScrolled ? n.onScrolled() : n.requestFrame());
 	};
-	W(e, "scroll", fe), window.addEventListener("scroll", () => {
+	W(t, "scroll", fe), window.addEventListener("scroll", () => {
 		let e = c.scrollers.get(0);
 		e && de(e);
 	}, {
@@ -2993,21 +2994,21 @@ function An(e, n, r) {
 		passive: !0,
 		signal: S
 	}), window.addEventListener("resize", () => {
-		w(e, "deep"), D();
+		w(t, "deep"), D();
 	}, {
 		passive: !0,
 		signal: S
 	});
 	let pe = () => {
 		typeof matchMedia == "function" && matchMedia(`(resolution: ${devicePixelRatio}dppx)`)?.addEventListener?.("change", () => {
-			C.epoch += 1, w(e, "deep"), p.add(e), n.requestFrame(), pe();
+			C.epoch += 1, w(t, "deep"), p.add(t), n.requestFrame(), pe();
 		}, {
 			once: !0,
 			signal: S
 		});
 	};
 	pe(), document.fonts?.addEventListener("loadingdone", () => {
-		C.epoch += 1, ze(), w(e, "deep"), D();
+		C.epoch += 1, ze(), w(t, "deep"), D();
 	}, { signal: S });
 	let q = null;
 	function me() {
@@ -3084,34 +3085,34 @@ function An(e, n, r) {
 		let n = Math.max(t.width, 256), r = Math.max(t.height, 256);
 		return j(M(e.cull, -n * .85, -r * .85), t) ? +!j(M(e.cull, -n * .5, -r * .5), t) : 2;
 	}
-	function J(t) {
-		let n = _e(t), r = t.id === 0 ? C.records.get(e) : t.el ? C.records.get(t.el) : void 0;
-		!n || !r || (t.cull = M(n, Math.max(n.width, 256), Math.max(n.height, 256)), C.recull(r, t.id));
+	function J(e) {
+		let n = _e(e), r = e.id === 0 ? C.records.get(t) : e.el ? C.records.get(e.el) : void 0;
+		!n || !r || (e.cull = M(n, Math.max(n.width, 256), Math.max(n.height, 256)), C.recull(r, e.id));
 	}
-	function ye(t, n, r) {
+	function ye(e, n, r) {
 		i.time("page.capture", () => {
-			let i = !C.records.has(e), a = i || t.some(([t, n]) => t === e && n === "deep"), o = t.map(([e]) => e);
-			for (let t of n) o.push(t.el ?? e);
+			let i = !C.records.has(t), a = i || e.some(([e, n]) => e === t && n === "deep"), o = e.map(([e]) => e);
+			for (let e of n) o.push(e.el ?? t);
 			for (let e of r) o.push(e.el);
 			C.begin(o, a);
 			try {
-				if (i) C.walk(e, mn(), null, !0);
+				if (i) C.walk(t, mn(), null, !0);
 				else {
-					let e = t.map(([e, t]) => ({
+					let t = e.map(([e, t]) => ({
 						element: e,
 						mode: t,
 						depth: ge(e)
 					}));
-					e.sort((e, t) => e.depth - t.depth);
+					t.sort((e, t) => e.depth - t.depth);
 					let n = /* @__PURE__ */ new Set(), r = /* @__PURE__ */ new Set();
-					for (let { element: t, mode: i } of e) {
-						let e = !1;
-						for (let r = $(t); r && !e; r = $(r)) e = n.has(r);
-						if (e) continue;
-						let a = C.records.get(t);
+					for (let { element: e, mode: i } of t) {
+						let t = !1;
+						for (let r = $(e); r && !t; r = $(r)) t = n.has(r);
+						if (t) continue;
+						let a = C.records.get(e);
 						if (!a) continue;
 						let o = a.rect;
-						C.walk(t, a.input, a.parent, i === "deep"), i === "deep" && n.add(t), a.parent && !k(o, a.rect) && r.add(a.parent);
+						C.walk(e, a.input, a.parent, i === "deep"), i === "deep" && n.add(e), a.parent && !k(o, a.rect) && r.add(a.parent);
 					}
 					let i = [...r].sort((e, t) => ge(t.el) - ge(e.el)), a = /* @__PURE__ */ new Set();
 					for (let e of i) for (let t = e; t && !a.has(t) && (a.add(t), C.records.get(t.el) === t); t = t.parent) {
@@ -3121,32 +3122,32 @@ function An(e, n, r) {
 				}
 				for (let e of r) C.records.get(e.el) === e && e.state !== "hidden" && C.reconcile(e);
 				for (let e of n) J(e);
-				C.flushText(), u.commit(C.records.get(e) ?? null);
+				C.flushText(), u.commit(C.records.get(t) ?? null);
 			} finally {
 				C.end(), L += 1;
 			}
 		});
 	}
 	function xe() {
-		if (!C.records.has(e) || !s && !u.pending && !l.hasPending() && !c.hasChanges()) return !1;
-		let { upsert: t, remove: r } = u.take(), { bitmaps: o, transfer: d, releases: f } = l.take(), { scrollers: p, clips: m } = c.take(s);
-		if (!s && !t.length && !r.length && !o.length && !f.length && !p.length && !m.length) return !1;
+		if (!C.records.has(t) || !s && !u.pending && !l.hasPending() && !c.hasChanges()) return !1;
+		let { upsert: e, remove: r } = u.take(), { bitmaps: o, transfer: d, releases: f } = l.take(), { scrollers: p, clips: m } = c.take(s);
+		if (!s && !e.length && !r.length && !o.length && !f.length && !p.length && !m.length) return !1;
 		let h = {
 			reset: s,
 			scrollers: p,
 			clips: m,
-			upsert: t,
+			upsert: e,
 			remove: r,
 			bitmaps: o,
 			releaseBitmaps: f,
 			backdrop: a
 		};
-		return s = !1, i.tick("page.capture.items", t.length), n.send(h, d), !0;
+		return s = !1, i.tick("page.capture.items", e.length), n.send(h, d), !0;
 	}
 	let Y = -Infinity;
 	function Se() {
 		if (T = null, o) return;
-		if (C.records.has(e) && n.busy?.()) {
+		if (C.records.has(t) && n.busy?.()) {
 			let e = performance.now();
 			if (Y === -Infinity && (Y = e), e - Y < En) {
 				D();
@@ -3154,12 +3155,12 @@ function An(e, n, r) {
 			}
 		}
 		Y = -Infinity, q = null, c.begin(), V();
-		let t = [...f];
+		let e = [...f];
 		f.clear(), p.clear(), h.clear();
 		let r = [];
 		for (let e of c.scrollers.values()) e.moved && (e.moved = !1, ve(e) > 0 && r.push(e));
 		let i = [..._];
-		_.clear(), (t.length || r.length || i.length) && ye(t, r, i), c.prune(), xe() && n.requestFrame();
+		_.clear(), (e.length || r.length || i.length) && ye(e, r, i), c.prune(), xe() && n.requestFrame();
 	}
 	function Ce() {
 		if (o) return;
@@ -3173,23 +3174,23 @@ function An(e, n, r) {
 			(t instanceof HTMLSelectElement ? `${t.selectedIndex}` : t.value) !== e.value && w(t, "deep") && (he(t) && p.add(t), D());
 		}
 		le();
-		let t = !1;
-		for (let e of g) {
-			if (!e.isConnected) {
-				g.delete(e);
+		let e = !1;
+		for (let t of g) {
+			if (!t.isConnected) {
+				g.delete(t);
 				continue;
 			}
-			if (!he(e)) continue;
-			let n = w(e, "deep");
-			n && (p.add(n), t = !0);
+			if (!he(t)) continue;
+			let n = w(t, "deep");
+			n && (p.add(n), e = !0);
 		}
 		let r = [];
-		for (let [t, n] of f) {
-			if (t === e && !C.records.has(e)) {
-				r.push([t, n]);
+		for (let [e, n] of f) {
+			if (e === t && !C.records.has(t)) {
+				r.push([e, n]);
 				continue;
 			}
-			(p.has(t) || he(t)) && r.push([t, n]);
+			(p.has(e) || he(e)) && r.push([e, n]);
 		}
 		for (let [e] of r) f.delete(e), p.delete(e);
 		h.clear();
@@ -3200,22 +3201,22 @@ function An(e, n, r) {
 			t === 2 ? (e.moved = !1, i.push(e)) : t === 1 ? a = !0 : e.moved = !1;
 		}
 		let s = [..._];
-		_.clear(), (r.length || i.length || s.length) && ye(r, i, s), d.sample(he), (a || f.size) && D(), xe(), t && n.requestFrame();
+		_.clear(), (r.length || i.length || s.length) && ye(r, i, s), d.sample(he), (a || f.size) && D(), xe(), e && n.requestFrame();
 	}
-	function Te(t) {
+	function Te(e) {
 		if (o) return;
 		L += 1;
-		let r = w(t ?? e, "deep");
+		let r = w(e ?? t, "deep");
 		r && p.add(r), D(), n.requestFrame();
 	}
-	return f.set(e, "deep"), p.add(e), D(), {
+	return f.set(t, "deep"), p.add(t), D(), {
 		scrollDeltas: () => c.deltas(),
 		scrolledFrom: (e) => c.movedFrom(e),
 		invalidate: Te,
 		flush: Ce,
 		addSource: (e) => d.add(e),
 		scrollerOf: (e) => c.scrollerFor(e)?.id ?? null,
-		settled: () => C.records.has(e) && p.size === 0 && h.size === 0 && !l.busy,
+		settled: () => C.records.has(t) && p.size === 0 && h.size === 0 && !l.busy,
 		destroy() {
 			o || (o = !0, O(), x.abort(), H.disconnect(), ie.disconnect(), U?.disconnect(), d.dispose(), l.dispose(), f.clear(), p.clear(), h.clear(), g.clear(), _.clear(), B.clear());
 		}

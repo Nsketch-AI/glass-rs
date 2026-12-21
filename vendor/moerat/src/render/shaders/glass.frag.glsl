@@ -543,6 +543,11 @@ vec4 pillsAt(vec2 p, out float selected) {
     // changes the ink. Its mask remains solid during the glass handoff.
     if (i == uPillEnd - 1) selected = mask;
     vec4 tint = uShapeTint[i].a > 0.0 ? uShapeTint[i] : (uOptics.x > 0.5 ? vec4(1.0, 1.0, 1.0, 0.12) : vec4(0.0, 0.0, 0.0, 0.075));
+#ifdef GLASS_PICKER
+    // The composited track already contains its frost. Apply the adaptive
+    // dimming layer only to an untinted, recessed light selection.
+    if (uShapeTint[i].a == 0.0 && uOptics.x < 0.5) tint.a += uParams.y;
+#endif
     // The same ink whether the bar's labels are in the glass or on the page, which can change hands.
     if ((uLabeled == 2 || uLabeled < 0) && uShapeTint[i].a == 0.0 && uOptics.x > 0.5)
       tint = vec4(0.0, 0.0, 0.0, 0.34);
@@ -1119,7 +1124,9 @@ vec4 pickerAt(vec2 p) {
     image = box.xy + delta / max(uShape[1].y, 1e-3);
     selected = max(selected, cover);
     float shade = (1.0 - coverage(d)) * (1.0 - smoothstep(0.0, band, d));
-    result = screenOver(result, vec3(0.0), 0.10 * shade * uShape[1].x);
+    // On a bright track the contact shadow sits below the raised lens.
+    float ambient = mix(0.045 + 0.035 * n.y, 0.10, uOptics.x);
+    result = screenOver(result, vec3(0.0), ambient * shade * uShape[1].x);
   }
 
   // The lifted lens bends both horizontal lips of the track into the
@@ -1153,7 +1160,8 @@ vec4 pickerAt(vec2 p) {
     float bend = (1.0 - smoothstep(0.0, 1.2, abs(bar + 0.8))) * (1.0 - lift);
     result = screenOver(result, sharpAt(p - inward), bend * 0.22);
   }
-  result = screenOver(result, vec3(0.0), outline * mix(0.64, 0.028, vertical));
+  float rimInk = mix(mix(0.35, 0.11, vertical), mix(0.64, 0.028, vertical), uOptics.x);
+  result = screenOver(result, vec3(0.0), outline * rimInk);
   result = screenOver(result, vec3(1.0), lip * vertical * mix(1.2, 1.0, uOptics.x));
 
   // Restrict the spectral catchlight to the intersection of the raised rim
@@ -1163,7 +1171,7 @@ vec4 pickerAt(vec2 p) {
     float split = abs(n.x * n.y) * sqrt(shoulder);
     float fringe = 1.0 - smoothstep(0.0, 1.88, abs(bent));
     vec3 light = mix(vec3(0.95,0.59,0.12), vec3(0.10,0.43,0.94), smoothstep(-0.47,0.47,bent));
-    result = screenOver(result, light, split * fringe);
+    result = screenOver(result, light, split * fringe * mix(0.58, 1.0, uOptics.x));
   }
 
   if (uLabeled > 0 && bar < 0.0) {
@@ -1208,9 +1216,6 @@ vec4 pickerAt(vec2 p) {
         unwarped.rgb = mix(unwarped.rgb, uSelectionColor.rgb * unwarped.a, selected * uSelectionColor.a);
       label = mix(unwarped, label, cover);
     }
-    // Only the neutral iOS pill has a landing dip. Keep accent ink stable.
-    if (uPillEnd > uLensEnd && uOptics.x > 0.5 && uShapeTint[uPillEnd - 1].a > 0.0)
-      label.rgb *= 1.0 - selected * uShapeLight[uPillEnd - 1];
     result = label + result * (1.0 - label.a);
   }
   if (uLensEnd == 2) {
@@ -1221,7 +1226,7 @@ vec4 pickerAt(vec2 p) {
     float contour = 1.0 - smoothstep(0.0, 1.80 * hair, abs(d));
     float glint = 1.0 - smoothstep(0.0, 1.45 * hair, abs(d + 1.55 * hair));
     float side = abs(n.x);
-    float darken = mix(0.36, 0.53, side) - 0.11 * uOptics.x;
+    float darken = mix(mix(0.21, 0.33, side), mix(0.25, 0.42, side), uOptics.x);
     result = screenOver(result, vec3(0.0), strength * contour * darken);
     // A thin spectral line follows the tangent. Keep the curved corners
     // dark even when a bright video frame passes underneath.

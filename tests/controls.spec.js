@@ -4,6 +4,11 @@ test("drag, touch, keyboard and material controls", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await expect(page.getByText("Rust / WASM", { exact: true })).toBeVisible();
+  // The WASM status precedes registration of the draggable surface.
+  await expect(page.locator("[data-lg-segmented]")).toHaveAttribute(
+    "data-lg-entered",
+    "",
+  );
   const radio = (name) => page.getByRole("radio", { name });
   const first = await radio("Dawn").boundingBox(),
     last = await radio("Night").boundingBox();

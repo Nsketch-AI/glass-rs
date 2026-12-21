@@ -178,9 +178,6 @@ export const iosLens = {
   recoil: { dampingRatio: 0.9, response: 0.45 },
   fillFade: clamped({ dampingRatio: 0.98, response: 0.26 }),
   fillReturn: clamped({ dampingRatio: 0.98, response: 0.38 }),
-  // The brief dip in the selection's brightness follows the return of its
-  // diffuse fill. Seconds from release, sampled on the iOS 27 picker.
-  settle: { start: 0.15, peak: 0.222, end: 0.43, fillDip: 0.26, labelDim: 0.145 },
   endCompression: 0.065,
   outsetAlong: 0.43,
   outsetAcross: 2 / 7,

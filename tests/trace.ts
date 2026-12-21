@@ -5,3 +5,4 @@ export * from "../vendor/moerat/src/scene/lens-room";
 export * from "../vendor/moerat/src/render/video-region";
 export * from "../vendor/moerat/src/render/read-bounds";
 export * from "../vendor/moerat/src/core/material";
+export { adaptMaterial, resolveTone } from "../vendor/moerat/src/core/adapt";

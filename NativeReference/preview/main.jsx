@@ -127,18 +127,18 @@ function Example({
         onCheckedChange={(enabled) => send({ enabled })}
       />
     );
-  const names = kind === "Feed" ? feed : labels;
+  const names = kind === "Toolbar" ? ["Years", "Months", "All"] : kind === "Feed" ? feed : labels;
   return (
     <GlassSegmented
       tint={kind === "Inline" ? undefined : tint}
       floating={kind !== "Inline"}
       selectionStyle={blueSelection ? "blue" : undefined}
-      track={buttonGlass ? "glass" : "picker"}
+      track={kind === "Toolbar" ? "toolbar" : buttonGlass ? "glass" : "picker"}
       aria-label="Period"
       items={items(names)}
       value={names[selection]}
       onValueChange={(value) => send({ selection: names.indexOf(value) })}
-      style={{ width: kind === "Feed" ? "calc(100% - 32px)" : 240 }}
+      style={{ width: kind === "Feed" ? "calc(100% - 32px)" : kind === "Toolbar" ? 260 : 240 }}
     />
   );
 }
@@ -179,7 +179,7 @@ function Scene(props) {
       preset={"ios-" + theme}
       appearance={theme}
       clearStyle={props.transparentClear ? "transparent" : "system"}
-      adaptive={false}
+      adaptive={props.kind === "Toolbar"}
       tintAmount={props.amount}
       style={{ background, color: theme === "dark" ? "white" : "black" }}
     >

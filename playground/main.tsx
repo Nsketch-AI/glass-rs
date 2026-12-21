@@ -37,6 +37,9 @@ function linkedValues(entry: Entry): Values {
   const params = new URLSearchParams(location.search);
   const values: Values = {
     ...initial(entry),
+    ...(entry.id === "segmented" && params.get("layout") === "photos"
+      ? { layout: "photos" }
+      : {}),
     ...(params.get("clear") === "system" ? { clearStyle: "system" } : {}),
   };
   const selection = selectionStyle(params.get("selection"));
@@ -171,9 +174,13 @@ function App() {
   });
   const [mode, setMode] = useState("Preview");
   const [bg, setBg] = useState<Backdrop>(
-    !query.has("photo") && (test || compare) && __HAS_CLIP__
-      ? "video"
-      : "photo",
+    query.get("bg") === "light"
+      ? "light"
+      : query.get("bg") === "dark"
+        ? "dark"
+        : !query.has("photo") && (test || compare) && __HAS_CLIP__
+          ? "video"
+          : "photo",
   );
   const [photo, setPhoto] = useState(
     () => PHOTOS.find((p) => p.id === query.get("photo")) ?? PHOTOS.at(-1)!,
@@ -278,7 +285,12 @@ function App() {
       : entry.controls
   ).filter((c) => {
     if (c.key === "track")
-      return ios && values.material === "regular" && values.floating === "on";
+      return (
+        ios &&
+        values.layout !== "photos" &&
+        values.material === "regular" &&
+        values.floating === "on"
+      );
     return !ios || c.key !== "tint";
   });
   const Demo = entry.Demo;
@@ -457,7 +469,13 @@ function App() {
             clearStyle={ios && systemClear ? "system" : "transparent"}
             appearance={appearance}
             adaptive={
-              entry.id === "materials" ? values.adaptive === "on" : !ios
+              entry.id === "materials"
+                ? values.adaptive === "on"
+                : !ios ||
+                  (preset === "ios-light" &&
+                    values.layout === "photos" &&
+                    values.floating === "on" &&
+                    values.material === "regular")
             }
             tintAmount={
               ios

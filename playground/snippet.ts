@@ -10,18 +10,21 @@ export function snippet(
   amount: number,
 ) {
   const body = entry
-    .code(ios ? values : { ...values, track: "picker" })
+    .code(ios ? values : { ...values, track: "moerat" })
     .replace(/ tintAmount="\w+"/, (text) => (ios ? "" : text));
   const system =
     values.clearStyle === "system" &&
     (values.material === "clear" || entry.id === "materials");
+  const toolbar =
+    ios && appearance === "light" && body.includes('track="toolbar"');
   const preset = ios
     ? 'preset="ios-' +
       appearance +
       '" tintAmount={' +
       amount +
       "}" +
-      (system ? ' clearStyle="system"' : "")
+      (system ? ' clearStyle="system"' : "") +
+      (toolbar ? " adaptive" : "")
     : 'appearance="' + appearance + '"';
   if (body.includes("<GlassScene"))
     return body.replace("<GlassScene", "<GlassScene " + preset);

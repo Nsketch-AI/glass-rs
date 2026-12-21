@@ -131,6 +131,7 @@ export function GlassTabBar({
         } as CSSProperties
       }
       fold={fold}
+      suspendLens={folding || folded}
       kind="tabs"
       floating
       data-lg-tabbar=""

@@ -3,7 +3,9 @@ import SwiftUI
 @main struct GlassReference: App {
   var body: some Scene {
     WindowGroup {
-      if UserDefaults.standard.bool(forKey: "selections") {
+      if UserDefaults.standard.bool(forKey: "toolbar") {
+        ToolbarSample()
+      } else if UserDefaults.standard.bool(forKey: "selections") {
         SelectionSamples(theme: Sample().theme)
       } else if UserDefaults.standard.bool(forKey: "calibrate") {
         MaterialSamples(theme: Sample().theme)

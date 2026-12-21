@@ -109,7 +109,7 @@ test("iOS picker keeps a 32 pt track fixed through lift, drag and release at 60 
     assert.equal(frame.pill.x, 162);
   }
 });
-test("iOS video picker follows the measured lift, fast reverse and two-stage release", async () => {
+test("iOS video picker follows the measured lift and restores the selection without a second fade", async () => {
   const { createLensMachine, lensShapes, preloadGlass } = await loadMotion();
   await preloadGlass();
   for (const hz of [60, 120]) {
@@ -138,9 +138,12 @@ test("iOS video picker follows the measured lift, fast reverse and two-stage rel
     const at = (ms) => frames[Math.round((ms * hz) / 1000) - 1];
     assert.ok(Math.abs(at(100).pillAlpha - 0.48) < 0.06);
     assert.ok(Math.abs(at(167).pillAlpha - 0.73) < 0.05);
-    assert.ok(Math.abs(at(220).pillAlpha - 0.66) < 0.04);
-    assert.ok(at(220).labelDim > 0.13 && at(220).labelDim < 0.15);
-    assert.equal(at(450).labelDim, 0);
+    for (let i = 1; i < frames.length; i++)
+      assert.ok(
+        frames[i].pillAlpha >= frames[i - 1].pillAlpha,
+        `opacity reversal at frame ${i} (${hz} Hz)`,
+      );
+    assert.ok(at(220).pillAlpha > 0.87);
     assert.ok(at(450).pillAlpha > 0.99);
     const shapes = lensShapes(at(220), {
       restBar: picker.bar,
@@ -148,10 +151,7 @@ test("iOS video picker follows the measured lift, fast reverse and two-stage rel
       segment: null,
       nativeTrack: true,
     });
-    assert.equal(
-      shapes.find((shape) => shape.role === "pill").light,
-      at(220).labelDim,
-    );
+    assert.equal(shapes.find((shape) => shape.role === "pill").light, 0);
   }
 });
 
@@ -170,16 +170,14 @@ test("interrupting the iOS picker release preserves the current fill and respect
   machine.press(1, point, 720);
   const after = machine.advance(0, 720);
   assert.equal(after.pillAlpha, before.pillAlpha);
-  assert.equal(after.labelDim, before.labelDim);
-  assert.ok(machine.advance(0.05, 770).labelDim < after.labelDim);
+  assert.ok(machine.advance(0.05, 770).pillAlpha < after.pillAlpha);
   machine.advance(0.45, 1220);
   machine.release(true, 1220);
-  assert.equal(machine.advance(0.1, 1320).labelDim, 0);
-  assert.ok(machine.advance(0.12, 1440).labelDim > 0.13);
+  const early = machine.advance(0.1, 1320);
+  assert.ok(machine.advance(0.12, 1440).pillAlpha > early.pillAlpha);
   reduced = true;
   const still = machine.advance(1 / 60, 1457);
   assert.equal(still.pillAlpha, 1);
-  assert.equal(still.labelDim, 0);
   assert.equal(still.lift, 0);
 });
 
@@ -399,5 +397,55 @@ test("Clear preserves the backdrop or follows the iOS system curve independently
         [32, 154, 255],
       );
     }
+  }
+});
+
+test("the light Photos toolbar preserves contrast over video and returns to its resting size", async () => {
+  const { adaptMaterial, resolveMaterial, resolveTone, createLensMachine } =
+    await loadMotion();
+  const input = {
+    kind: "regular",
+    appearance: "light",
+    flips: true,
+    toolbar: true,
+  };
+  const light = resolveMaterial({
+    ...input,
+    preset: "ios-light",
+    width: 260,
+    height: 48,
+    tint: null,
+  });
+  const reading = (luma) => ({ luma, contrast: 0, bright: 0, detail: 0 });
+  assert.equal(resolveTone(input, reading(0.23), "light"), "light");
+  assert.equal(resolveTone(input, reading(0.02), "light"), "dark");
+  assert.equal(resolveTone(input, reading(0.1), "dark"), "dark");
+  assert.equal(resolveTone(input, reading(0.23), "dark"), "light");
+  assert.equal(adaptMaterial(light, reading(1), "light", 0, true).dim, 0);
+  assert.equal(adaptMaterial(light, reading(0.2), "light").dim, 0);
+  assert.ok(adaptMaterial(light, reading(0.2), "light", 0, true).dim > 0.075);
+  const layout = {
+    bar: { x: 0, y: 0, width: 260, height: 48 },
+    segments: [0, 1, 2].map((i) => ({
+      x: 4 + (260 * i) / 3,
+      y: 4,
+      width: 260 / 3 - 8,
+      height: 40,
+    })),
+  };
+  for (const hz of [60, 120]) {
+    const m = createLensMachine(layout, 1, { profile: "iosToolbar" });
+    m.press(1, { x: 130, y: 24 }, 0);
+    const step = (i) => m.advance(1 / hz, (1000 * i) / hz);
+    for (let i = 1; i < hz; i++) step(i);
+    const held = step(hz);
+    assert.ok(Math.abs(held.lens.width * 1.06 - 110) < 1);
+    assert.ok(Math.abs(held.lens.height * 1.06 - 60.5) < 1);
+    m.release(true, 1000);
+    for (let i = hz + 1; i < hz * 2; i++) step(i);
+    const rest = step(hz * 2);
+    assert.equal(rest.lift, 0);
+    assert.equal(rest.pill.height, 40);
+    assert.equal(rest.pillAlpha, 1);
   }
 });

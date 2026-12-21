@@ -266,7 +266,7 @@ export function SegmentedDemo({ values }: DemoProps) {
       defaultValue={selected}
       scrollable={scrollable}
       selectionStyle={selectionStyle(values.selection)}
-      track={values.track === "glass" ? "glass" : "picker"}
+      track={values.layout === "photos" ? "toolbar" : values.track === "glass" ? "glass" : "picker"}
       style={style}
       tint={glassTint(values)}
       material={values.material === "clear" ? "clear" : "regular"}

@@ -340,6 +340,7 @@ export function App() {
         label: "Layout",
         options: [
           { value: "period", label: "Period" },
+          { value: "photos", label: "Photos" },
           { value: "feed", label: "Feed" },
           { value: "categories", label: "Categories" },
         ],
@@ -369,7 +370,8 @@ export function App() {
         v.material === "clear" && 'material="clear"',
         v.floating === "on" && "floating",
         scrollable && "scrollable",
-        v.track === "glass" && v.floating === "on" && v.material === "regular" && 'track="glass"',
+        v.floating === "on" && v.material === "regular" &&
+          (v.layout === "photos" && v.track !== "moerat" ? 'track="toolbar"' : v.track === "glass" && 'track="glass"'),
         selectionProp(v),
         style && `style={{ width: "${style.width}" }}`,
         tintProp(v),

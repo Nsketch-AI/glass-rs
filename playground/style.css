@@ -284,6 +284,9 @@ h1 {
   --stage-ink: #131313;
   --stage-dim: rgba(0, 0, 0, 0.65);
 }
+.stage[data-backdrop="light"]:has([data-lg-track="toolbar"]) {
+  background-color: #fff;
+}
 .stage > video {
   position: absolute;
   inset: 0;

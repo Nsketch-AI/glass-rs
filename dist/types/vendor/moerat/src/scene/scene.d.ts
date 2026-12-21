@@ -97,8 +97,8 @@ export interface SurfaceOptions {
     /** The shadow will lift (a menu's button): keep room for a floating shadow from the start. */
     readonly liftable?: boolean;
     /**
-     * On touch screens, keep the canvas as it is when the element gets smaller, for glass that
-     * grows back. Safari can show a resized canvas's picture in its old box for a frame.
+     * Keep the canvas in place when the element gets smaller, for glass that grows back.
+     * A browser can show a resized canvas's picture in its old box for a frame.
      */
     readonly steady?: boolean;
 }

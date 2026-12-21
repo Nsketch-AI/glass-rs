@@ -8,6 +8,7 @@ import type {
 } from "react";
 import type { Appearance, MaterialKind, Rect, Rgba } from "../protocol";
 import type { RadiusSpec } from "../core/geometry";
+import { transformOnlyChange } from "../scene/stacking";
 import { trackStyle } from "../core/ios";
 import type { LensLayout, LensMachine } from "../motion/lens";
 import type { BarFold } from "./tabbar-fold";
@@ -25,6 +26,7 @@ import {
   useGlassEngine,
   useGlassScene,
   useGlassSurface,
+  useGlassTone,
   useIsomorphicLayoutEffect,
   useMergedRef,
   useSurfaceMotion,
@@ -65,11 +67,12 @@ export interface GlassSegmentedProps extends Omit<
   tint?: string | null;
   /**
    * Floating regular iOS controls use the system picker rail by default.
-   * Choose "glass" for a single layer matching a glass button.
+   * Choose "glass" for a single layer matching a glass button or "toolbar"
+   * for the 48 pt floating toolbar with a translucent recessed selection.
    */
-  track?: "picker" | "glass";
+  track?: "picker" | "glass" | "toolbar";
   /**
-   * "neutral" uses the system picker ink and lighter selection.
+   * "neutral" uses the system label color for the chosen track.
    * "blue" uses a blue accent and a darkened selection, as on a tab bar.
    * Omit for the control's default (neutral iOS picker, blue tabs and Moerat).
    */
@@ -134,17 +137,22 @@ export function GlassSegmented({
   onLostPointerCapture,
   onKeyDown,
   fold,
+  suspendLens = false,
   ...props
 }: GlassSegmentedProps & {
   /** @internal The tab bar's minimize motion, which reshapes the glass while it is set. */
   fold?: RefObject<BarFold | null>;
+  /** @internal A compact or moving tab bar accepts clicks without starting a lens drag. */
+  suspendLens?: boolean;
 }) {
   const scene = useGlassScene();
   const tabBar = "data-lg-tabbar" in props;
   const parentScene = useContext(SceneContext);
   const preset = parentScene?.preset;
   const ios = (preset === "ios-dark" || preset === "ios-light") && !tabBar;
-  const light = (appearance ?? (preset === "ios-light" ? "light" : "dark")) === "light";
+  // The scene is reconfigured in a layout effect. Read the new preset
+  // directly so a style switch cannot keep the previous track color.
+  const lightPreset = appearance ? appearance === "light" : preset === "ios-light";
   const strip = useRef<HTMLDivElement>(null);
   // Scrolled labels can move outside the cached texture. Keep those in the DOM.
   const labelsInGlass = drawLabels ?? !(ios && scrollable);
@@ -178,9 +186,15 @@ export function GlassSegmented({
     appearance,
     steady: !!fold,
   });
+  const toolbar = ios && floatingControl && track === "toolbar" && !scrollable;
+  const trackStyleName = track === "toolbar" && !toolbar ? "glass" : track;
+  const tone = useGlassTone(toolbar ? surface : null);
+  const light = toolbar && tone ? tone === "light" : lightPreset;
+  const recessed = toolbar || (ios && floatingControl && trackStyleName === "glass" && light);
+  const grow = toolbar && props.style?.scale === undefined;
   const mergedRef = useMergedRef<HTMLDivElement>(surfaceRef, ref);
   const selectionColor = useRef<Rgba | undefined>(undefined);
-  const profile = ios ? "ios" : floating ? "tabBar" : "segmented";
+  const profile = toolbar ? "iosToolbar" : ios ? "ios" : floating ? "tabBar" : "segmented";
   const profileRef = useRef(profile);
   const machineRef = useRef<LensMachine | null>(null);
   const layoutRef = useRef<{ layout: LensLayout; values: string[] } | null>(null);
@@ -203,6 +217,9 @@ export function GlassSegmented({
       const layout = layoutRef.current?.layout;
       if (!machine || !layout || !engine) return { shapes: [], moving: false };
       const frame = machine.advance(dt, now);
+      // Scale the composited face, label texture and lens together. The hit
+      // testing helpers map screen coordinates back to the unscaled layout.
+      if (grow && bar) bar.style.scale = String(1 + 0.06 * frame.lift);
       const shapes = engine.lensShapes(frame, {
         bar: radius,
         segment: segmentRadius ?? null,
@@ -210,8 +227,8 @@ export function GlassSegmented({
         selectionColor: selectionColor.current,
         // No explicit tint lets the bar shader choose its darkening pill
         // in both appearances. The neutral picker needs a separate fill.
-        pillTint: (selectionStyle ? selectionStyle === "neutral" : ios)
-          ? ((appearance ?? scene?.appearance) === "light" ? lightPill : darkPill)
+        pillTint: !recessed && (selectionStyle ? selectionStyle === "neutral" : ios)
+          ? ((ios ? light : (appearance ?? scene?.appearance) === "light") ? lightPill : darkPill)
           : undefined,
         nativeTrack,
         tabBar,
@@ -222,9 +239,10 @@ export function GlassSegmented({
         : { shapes, moving: frame.moving };
     },
     "still",
+    { movesLayout: grow },
   );
 
-  useIsomorphicLayoutEffect(() => wake(), [wake, ios, light, nativeTrack, selectionStyle]);
+  useIsomorphicLayoutEffect(() => wake(), [wake, ios, light, nativeTrack, selectionStyle, recessed]);
   const measure = useCallback((): { layout: LensLayout; values: string[] } | null => {
     if (!bar) return null;
     const items = [...bar.querySelectorAll<HTMLButtonElement>(segmentSelector)].filter(
@@ -304,19 +322,21 @@ export function GlassSegmented({
       attributes: true,
       attributeFilter: ["disabled", "data-value"],
     });
-    const colors = new MutationObserver(() => {
+    const colors = new MutationObserver((changes) => {
       if (!engine) return;
+      if (grow && changes.every(change => change.attributeName === "style" &&
+        transformOnlyChange(change.oldValue, bar.getAttribute("style")))) return;
       selectionColor.current =
         engine.resolveColor("var(--_lg-selection, #0091ff)", bar) ?? undefined;
       wake();
     });
-    colors.observe(bar, { attributes: true, attributeFilter: ["style", "class", "data-lg-tone", "data-lg-appearance", "data-lg-selection"] });
+    colors.observe(bar, { attributes: true, attributeOldValue: grow, attributeFilter: ["style", "class", "data-lg-tone", "data-lg-appearance", "data-lg-ios", "data-lg-selection"] });
     return () => {
       colors.disconnect();
       resize?.disconnect();
       mutations.disconnect();
     };
-  }, [bar, relayout, engine, wake]);
+  }, [bar, relayout, engine, wake, grow]);
 
   // The strip is a native scroller. Only its segments move, never the glass body.
   useIsomorphicLayoutEffect(() => {
@@ -375,7 +395,7 @@ export function GlassSegmented({
   };
 
   const press = (point: { x: number; y: number }): boolean => {
-    if (disabled) return false;
+    if (disabled || suspendLens) return false;
     const machine = relayout();
     const index = segmentAt(point);
     if (!machine || index === null) return false;
@@ -413,7 +433,7 @@ export function GlassSegmented({
     wake();
   }, [disabled, wake]);
 
-  const padded = useDragPad(scene, bar, { down: press, move, up: release }, !disabled && !scrollable);
+  const padded = useDragPad(scene, bar, { down: press, move, up: release }, !disabled && !scrollable && !suspendLens);
 
   const select = useCallback((next: string) => setValue(next), [setValue]);
   const context = useMemo<SegmentedContext>(
@@ -473,7 +493,11 @@ export function GlassSegmented({
     <>
       <div
         {...props}
-        style={nativeTrack ? { ...trackStyle(light, floating, parentScene?.tintAmount, tint, track), ...props.style } : props.style}
+        style={{
+          ...(nativeTrack && trackStyle(light, floating, parentScene?.tintAmount, tint, trackStyleName)),
+          ...(grow && { scale: "1" }),
+          ...props.style,
+        }}
         ref={mergedRef}
         role={kind === "radio" ? "radiogroup" : "tablist"}
         aria-orientation="horizontal"
@@ -482,7 +506,8 @@ export function GlassSegmented({
         data-lg-selection={selectionStyle}
         data-lg-ios={ios ? (light ? "light" : "dark") : undefined}
         data-lg-backdrop={nativeTrack || undefined}
-        data-lg-track={nativeTrack && floating ? track : undefined}
+        data-lg-track={toolbar || (nativeTrack && floating) ? trackStyleName : undefined}
+        data-lg-recessed={recessed || undefined}
         data-lg-scrollable={scrollable || undefined}
         data-lg-native-labels={!labelsInGlass || undefined}
         onKeyDown={chain(keyDown, onKeyDown)}

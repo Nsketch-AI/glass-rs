@@ -185,6 +185,12 @@ test("button glass removes the second picker fill without changing tint or selec
   );
   await button("Button glass").click();
   await expect(bar).toHaveCSS("background-color", dark);
+  await button("iOS light").click();
+  await expect(bar).toHaveAttribute("data-lg-recessed", "true");
+  await expect(bar).not.toHaveCSS("background-color", dark);
+  await button("iOS dark").click();
+  await expect(bar).not.toHaveAttribute("data-lg-recessed", "true");
+  await expect(bar).toHaveCSS("background-color", dark);
   await expect(page.getByRole("radio", { name: "Week" })).toBeChecked();
   await button("Code").click();
   await expect(page.locator("pre")).toContainText('track="glass"');
@@ -346,6 +352,7 @@ test("blue ink stays blue through the entire segmented lens release", async ({
           red += pixels[i];
           blue += pixels[i + 2];
         }
+
         frames.push([
           Math.round(performance.now() - start),
           count,
@@ -381,4 +388,105 @@ test("Clear can match Moerat or the lifted black point in SwiftUI", async ({
   await expect(page.locator("pre")).not.toContainText('clearStyle="system"');
   await button("Moerat").click();
   await expect(button("iOS system")).toHaveCount(0);
+});
+
+test("search and composer keep one accessible focus ring", async ({ page }) => {
+  for (const field of ["search", "composer"]) {
+    await page.goto("/liquid-glass/" + field + "?bg=dark&tint=1");
+    const capsule = page.locator("[data-lg-field=" + field + "]");
+    const input = capsule.locator("input");
+    await input.click();
+    await input.fill("Glass");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveCSS("outline-style", "none");
+    const ring = capsule.locator("[data-lg-search-ring]");
+    if (field === "search") await expect(ring).toHaveCSS("opacity", "1");
+    else await expect(capsule).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("Tab");
+    await expect(input).not.toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveCSS("outline-style", "none");
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect(capsule).toHaveCSS("outline-style", "solid");
+    if (field === "search") await expect(ring).toHaveCSS("display", "none");
+    await page.emulateMedia({ forcedColors: "none" });
+  }
+});
+
+test("the selection never pulses after releasing over the first segment", async ({
+  page,
+}) => {
+  for (const selection of ["blue", "neutral"]) {
+    await page.goto(
+      "/liquid-glass/segmented?bg=dark&tint=1&selection=" + selection,
+    );
+    const bar = page.locator("[data-lg-segmented][data-lg-entered]");
+    const { x, y, width, height } = await bar.boundingBox();
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + width / 6, y + height / 2, { steps: 10 });
+    await page.waitForTimeout(320);
+    await page.mouse.up();
+    const alpha = await bar.evaluate(async (bar) => {
+      const source = bar.querySelector("[data-lg-canvas]");
+      const bounds = source.getBoundingClientRect();
+      const slot = bar
+        .querySelector('[data-value="Day"]')
+        .getBoundingClientRect();
+      const scale = source.width / bounds.width;
+      // Choose a point on the flat fill clear of the type and refracting rim.
+      const x = Math.round((slot.x + slot.width / 2 + 22 - bounds.x) * scale);
+      const y = Math.round((slot.y + slot.height / 2 - bounds.y) * scale);
+      const pixel = document.createElement("canvas");
+      pixel.width = pixel.height = 1;
+      const ctx = pixel.getContext("2d", { willReadFrequently: true });
+      ctx.globalCompositeOperation = "copy";
+      const values = [];
+      const start = performance.now();
+      do {
+        await new Promise(requestAnimationFrame);
+        ctx.drawImage(source, x, y, 1, 1, 0, 0, 1, 1);
+        values.push(ctx.getImageData(0, 0, 1, 1).data[3]);
+      } while (performance.now() - start < 620);
+      return values;
+    });
+    expect(alpha.length).toBeGreaterThan(6);
+    expect(alpha.at(-1)).toBeGreaterThan(70);
+    expect(alpha.at(-1)).toBeLessThan(90);
+    for (let i = 1; i < alpha.length; i++)
+      expect(alpha[i], selection + " frame " + i).toBeGreaterThanOrEqual(
+        alpha[i - 1] - 1,
+      );
+  }
+});
+
+test("Photos toolbar responds to press and backdrop and preserves the selection", async ({
+  page,
+}) => {
+  await page.goto("/liquid-glass/segmented?layout=photos&style=light&bg=light");
+  const field = page.getByRole("radiogroup", { name: "Photo period" });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await expect(field).toHaveAttribute("data-lg-entered", "");
+  await expect(field).toHaveAttribute("data-lg-recessed", "true");
+  await expect(field).toHaveAttribute("data-lg-ios", "light");
+  await expect(field).toHaveCSS("height", "48px");
+  const { x, y, width, height } = await field.boundingBox();
+  expect(width).toBe(260);
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await expect
+    .poll(async () => (await field.boundingBox()).width)
+    .toBeGreaterThan(274);
+  await page.mouse.move(x + (width * 5) / 6, y + height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.getByRole("radio", { name: "All" })).toBeChecked();
+  await expect.poll(async () => (await field.boundingBox()).width).toBe(260);
+  await button("Dark").click();
+  await expect(field).toHaveAttribute("data-lg-ios", "dark");
+  await button("Light").click();
+  await expect(field).toHaveAttribute("data-lg-ios", "light");
+  await button("Code").click();
+  await expect(page.locator("pre")).toContainText('track="toolbar"');
+  await expect(page.locator("pre")).toContainText("adaptive");
 });

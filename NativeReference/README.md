@@ -12,6 +12,10 @@ Open `GlassReference.xcodeproj` in Xcode 27 and run the GlassReference scheme on
 - Choose the play swatch for live video. The pause button cues a frame at about one second and sends the decoded presentation timestamp to AVPlayer. The two decoders can drift during playback. Use the paused view for static measurements.
 - **Rust / WebKit · Live** means a surface has entered the renderer. Ready is normal for a switch or slider at rest. Discard any sample that shows Fallback.
 
+## Compare the floating light toolbar
+
+Launch with `-toolbar YES -bg white` or `-toolbar YES -bg video`. In this view the native picker occupies the actual bottom toolbar. The SDK runs above it. Drag the native picker to mirror its gesture in the SDK. The photo button toggles the backdrop and the reset button selects Months. Use the [Photos layout](https://glass.nsketch.ai/liquid-glass/segmented?layout=photos&style=light&bg=light) in the playground to try the SDK on its own.
+
 ## Rebuild from the SDK checkout
 
 Install Xcode 27, the iOS 27 runtime, XcodeGen, npm and Rust with the wasm32-unknown-unknown target. The media and Xcode project are generated locally. To add video to a clean clone, put a short H.264 MP4 at `playground/public/clip.mp4` before building. The sample media is excluded from the source repository.
