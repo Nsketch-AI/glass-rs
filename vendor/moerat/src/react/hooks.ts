@@ -19,6 +19,11 @@ import type * as EngineModule from "./engine";
 export type Engine = typeof EngineModule;
 
 export interface SceneContextValue {
+  readonly tintAmount?: import("../core/material").TintAmount;
+  readonly preset?: import("../core/material").GlassPreset;
+  readonly material?: import("../protocol").MaterialKind;
+  readonly appearance?: Appearance | "auto";
+  readonly adaptive?: boolean;
   /** Null until the engine has loaded. */
   readonly scene: GlassScene | null;
   /** The loaded engine, set together with `scene`. */
@@ -161,8 +166,10 @@ export function useGlassSurface(options: SurfaceOptions): {
     radius,
     smoothing,
     material,
+    tintAmount,
     tint,
     labelsInGlass,
+    compositeBackdrop,
     bleed,
     body,
     overhang,
@@ -199,8 +206,10 @@ export function useGlassSurface(options: SurfaceOptions): {
     radiusKey,
     smoothing,
     material,
+    tintAmount,
     tint,
     labelsInGlass,
+    compositeBackdrop,
     bleed,
     body,
     overhang,
@@ -224,8 +233,10 @@ const radiusKeyOf = (radius: SurfaceOptions["radius"]) =>
 const optionKeys = [
   "smoothing",
   "material",
+  "tintAmount",
   "tint",
   "labelsInGlass",
+  "compositeBackdrop",
   "bleed",
   "body",
   "overhang",

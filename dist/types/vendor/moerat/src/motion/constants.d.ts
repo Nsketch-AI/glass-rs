@@ -170,6 +170,41 @@ export declare const segmentedLens: {
     readonly minLiftMs: 180;
 };
 export declare const segmentedDeform: DeformParams;
+export declare const iosLens: {
+    readonly lift: {
+        readonly rise: SpringParams;
+        readonly fall: SpringParams;
+        readonly fallsIfPeakedOnRelease: true;
+    };
+    readonly follow: {
+        readonly dampingRatio: 0.92;
+        readonly response: 0.174;
+    };
+    readonly pullLimit: 22;
+    readonly resistance: 0.44;
+    readonly recoil: {
+        readonly dampingRatio: 0.9;
+        readonly response: 0.45;
+    };
+    readonly fillFade: SpringParams;
+    readonly fillReturn: SpringParams;
+    readonly endCompression: 0.065;
+    readonly outsetAlong: 0.43;
+    readonly outsetAcross: number;
+    readonly magnify: 1.035;
+    readonly followSlopPx: 1;
+    readonly minLiftMs: 110;
+    readonly tap: {
+        readonly dampingRatio: 0.84;
+        readonly response: 0.34;
+    };
+    readonly snap: {
+        readonly dampingRatio: 0.86;
+        readonly response: 0.32;
+    };
+};
+export declare const iosDeform: DeformParams;
+export declare const iosSquashAcross = 1.19;
 export declare const segmentedSquashAcross = 2.4;
 export declare const tabSquashAcross = 2;
 /** A pill that follows the row under a pointer in lists and menus. */

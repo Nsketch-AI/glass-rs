@@ -1,3 +1,5 @@
+import { type TintAmount } from "./tint.js";
+export { tintAmountOf, type TintAmount } from "./tint.js";
 import type { Appearance, Material, MaterialKind, Rgba } from "../protocol.js";
 /**
  * The glass materials.
@@ -17,7 +19,9 @@ import type { Appearance, Material, MaterialKind, Rgba } from "../protocol.js";
  *
  * Clear glass is the same glass without frost and without tone: sharp, refracting, lit.
  */
+export type GlassPreset = "ios-dark" | "ios-light" | "ios-auto" | "moerat";
 export interface MaterialOptions {
+    readonly preset?: GlassPreset;
     readonly kind: MaterialKind;
     readonly appearance: Appearance;
     /** Border box size, CSS px. */
@@ -31,20 +35,13 @@ export interface MaterialOptions {
     readonly floating?: boolean;
     /** How tinted regular glass is (see `TintAmount`). Default: "default", 0.5. */
     readonly tintAmount?: TintAmount;
+    readonly clearStyle?: "transparent" | "system";
     /**
      * 0..1: how far the shadow has moved from resting glass's towards floating glass's, as a
      * button's does while it opens into a menu panel.
      */
     readonly shadowLift?: number;
 }
-/**
- * How tinted regular glass is: from 0, "clear" (more of what is behind shows through, sharper), to 1, "tinted" (frostier, a
- * milkier face in light, a darker one in dark). "default" is 0.5. Only regular glass takes it: the clear material is a different glass, for
- * controls over media.
- */
-export type TintAmount = number | "clear" | "default" | "tinted";
-/** A `TintAmount` as a number in 0..1. */
-export declare function tintAmountOf(amount: TintAmount | undefined): number;
 /** Frost (Gaussian sigma, CSS px) of clear glass on floating panels, which carry text. */
 export declare const CLEAR_PANEL_FROST = 3;
 /** 0 at a control's size (64 px and under), 1 at a panel's (160 px and over). */

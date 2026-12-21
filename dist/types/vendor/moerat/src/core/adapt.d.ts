@@ -4,9 +4,9 @@ import type { Appearance, BackdropReading, Material, MaterialKind, Rgba } from "
  * each surface's backdrop (mean luma, variation, bright share; `BackdropReading`) and the page
  * decides:
  *
- * - Regular glass is adaptive. Small pieces (controls, toolbars, tab bars) flip between light
+ * - Regular glass is adaptive. Under Moerat, small pieces (controls, toolbars, tab bars) flip between light
  *   and dark glass with what is behind them, and so do the symbols and text on them. Large
- *   pieces (panels, menus, sidebars) never flip. Fine detail behind a surface softens its
+ *   pieces stay fixed. The ios-auto preset also adapts large surfaces. Fine detail behind a surface softens its
  *   color and deepens its shadow to keep labels legible.
  * - Clear glass has no adaptive look of its own: it stays transparent and needs a dimming layer
  *   between it and bright content for what is on it (bright, bold symbols and text) to read.
@@ -47,6 +47,10 @@ export interface AdaptInput {
     readonly appearance: Appearance;
     /** Whether the surface may flip (regular, small, not floating, appearance not pinned). */
     readonly flips: boolean;
+    /** Use the same background thresholds in either OS color scheme. */
+    readonly automatic?: boolean;
+    /** The light bottom toolbar tolerates dimmer media before changing tone. */
+    readonly toolbar?: boolean;
     /** The tone a strong tint calls for (`tintTone`), which no backdrop overrides. */
     readonly tintTone?: Appearance | null;
 }
@@ -125,4 +129,4 @@ export declare function mixMaterials(light: Material, dark: Material, mix: numbe
  */
 export declare function adaptMaterial(material: Material, levels: BackdropLevels | null, tone: Appearance,
 /** How far the labels are light (see `AdaptState.labels`); the tone's by default. */
-labels?: number): Material;
+labels?: number, toolbar?: boolean): Material;

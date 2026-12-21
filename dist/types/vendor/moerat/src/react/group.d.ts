@@ -1,7 +1,10 @@
 import type { ComponentPropsWithRef } from "react";
+import type { TintAmount } from "../core/material.js";
 import type { Appearance, MaterialKind } from "../protocol.js";
 export interface GlassGroupProps extends ComponentPropsWithRef<"div"> {
     material?: MaterialKind;
+    /** Regular glass tint, from 0 (clear) to 1 (tinted). Inherits the scene setting. */
+    tintAmount?: TintAmount;
     tint?: string | null;
     appearance?: Appearance;
     /** The glass floats above content (a tab bar over a scrolling page). */
@@ -26,4 +29,4 @@ export declare const morphScale: WeakMap<HTMLElement, number>;
  * parts bridge when they come within `spacing` of each other, as when a pressed button grows
  * towards its neighbour. Lay the members out with CSS; the group is a plain `div`.
  */
-export declare function GlassGroup({ material, tint, appearance, floating, spacing, labelsInGlass, liftable, adaptive, ref, children, ...props }: GlassGroupProps): import("react").JSX.Element;
+export declare function GlassGroup({ material, tintAmount, tint, appearance, floating, spacing, labelsInGlass, liftable, adaptive, ref, children, ...props }: GlassGroupProps): import("react").JSX.Element;

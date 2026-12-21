@@ -28,6 +28,7 @@ export declare class Sources {
         width: number;
         height: number;
     } | null): Resource | null;
+    sample(underGlass: (element: Element) => boolean): void;
     add(element: HTMLCanvasElement | HTMLVideoElement): () => void;
     private remove;
     dispose(): void;

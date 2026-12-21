@@ -33,6 +33,9 @@ function s(e, n, r, i) {
 //#endregion
 //#region vendor/moerat/src/core/tone.ts
 var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-pad", p = "lg-pad-scroller", m = "lg-tripwire", h = "lg-fresh", g = `
+/* Keep a page-wide :focus-visible rule from drawing a second, square
+   outline inside a capsule that already supplies its own focus ring. */
+[data-lg-field=composer]>input:focus-visible,[data-lg-field=search]:has(>[data-lg-search-ring])>input:focus-visible{outline:none}
 [data-lg-canvas]{position:absolute;display:block;z-index:-1;pointer-events:none;margin:0;padding:0;border:0;max-width:none;max-height:none;background:none}
 [data-lg-surface]{isolation:isolate}
 .${l}{position:fixed;top:0;left:0;width:1px;height:1px;pointer-events:none}
@@ -53,6 +56,19 @@ var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-p
 [data-lg-labels] svg,[data-lg-labels] svg *{fill:transparent!important;stroke:transparent!important}
 [data-lg-labels] :is(img,picture,video){opacity:0!important}
 :where([data-lg-button]){-webkit-appearance:none;appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--lg-button-gap,4px);box-sizing:border-box;min-height:var(--lg-button-height,28px);padding:0 var(--lg-button-padding,10px);margin:0;border:0;border-radius:var(--lg-button-radius,999px);background:none;color:inherit;font:inherit;line-height:1.2;white-space:nowrap;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+[data-lg-icon-button]{
+  position:relative;flex:none;width:var(--lg-icon-size);height:var(--lg-icon-size);
+  min-height:0;border-radius:50%;padding:0
+}
+[data-lg-icon-button=live]{
+  color:white;background:var(--lg-icon-fill);box-shadow:none;
+  -webkit-backdrop-filter:var(--lg-icon-filter);backdrop-filter:var(--lg-icon-filter)
+}
+/* The canvas includes shadow bleed. Size the mask from the button so only
+   a hairline of the reflection shows at the top and bottom. */
+[data-lg-icon-button=live]>[data-lg-canvas]{
+  mask-image:radial-gradient(ellipse calc(var(--lg-icon-size) * .5) calc(var(--lg-icon-size) * .48),rgb(0 0 0 / .08) 98%,#000 100%)
+}
 :where([data-lg-button-face]){display:inline-flex;align-items:inherit;justify-content:inherit;gap:inherit;min-width:0}
 /* Keep the DOM thumb visible while there is no lens to replace it. */
 :where(:not([data-lg-entered])>[data-lg-thumb-face]){opacity:1!important}
@@ -111,12 +127,64 @@ var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-p
 :where([data-lg-button]):focus-visible{outline:var(--lg-focus-ring,2px solid Highlight);outline-offset:2px}
 :where([data-lg-segmented]){--_lg-selection:var(--lg-segment-selected-color,#0091ff);display:inline-flex;align-items:stretch;box-sizing:border-box;padding:var(--lg-segmented-padding,3px);border-radius:var(--lg-segmented-radius,999px);-webkit-tap-highlight-color:transparent;touch-action:pan-y}
 :where([data-lg-segment]){display:inline-flex;align-items:center;justify-content:center;gap:var(--lg-segment-gap,6px);flex:1 1 0;min-width:0;min-height:var(--lg-segment-height,26px);box-sizing:border-box;padding:0 var(--lg-segment-padding,10px);margin:0;border:0;border-radius:999px;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;outline-offset:-3px}
+[data-lg-segmented][data-lg-ios]{
+  --lg-segment-selected-color:#fff;--lg-segment-height:28px;--lg-segmented-padding:2px;
+  --lg-segment-padding:10px;font:500 13px/1.2 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  color:white;letter-spacing:-.08px;column-gap:4px
+}
+[data-lg-segmented][data-lg-ios=light]{color:black;--lg-segment-selected-color:#000}
+[data-lg-segmented][data-lg-track=toolbar]{
+  --lg-segment-height:40px;--lg-segmented-padding:4px;--lg-segment-padding:4px;
+  font-size:15px;font-weight:450;column-gap:8px;letter-spacing:-.3px;
+  box-shadow:0 5px 12px rgb(0 0 0 / .045),inset 0 3px 9px rgb(0 0 0 / .035)
+}
+[data-lg-segmented][data-lg-track=toolbar][data-lg-ios=light]{
+  box-shadow:0 4px 10px rgb(0 0 0 / .022),inset 0 3px 11px rgb(0 0 0 / .016)
+}
+[data-lg-ios] [data-lg-segment]{padding-block:1px 0}
+/* Browser-rendered labels keep identical metrics through selection and release.
+   Changing spacing or weight also changes intrinsic-width tracks mid-gesture. */
+[data-lg-ios]:not([data-lg-native-labels]) [data-lg-segment][data-selected]{font-weight:550;letter-spacing:.04px}
+[data-lg-track=toolbar][data-lg-ios] [data-lg-segment]{padding-block:0}
+[data-lg-track=toolbar][data-lg-ios] [data-lg-segment][data-selected]{font-weight:inherit;letter-spacing:inherit}
+/* Let the browser composite moving media in the flat center. The canvas
+   carries the refracted rim, lifted lens, pill, and shadows above it. */
+[data-lg-segmented][data-lg-backdrop]{
+  background:linear-gradient(var(--lg-track-tint),var(--lg-track-tint)),var(--lg-track-fill);
+  -webkit-backdrop-filter:var(--lg-track-filter);
+  backdrop-filter:var(--lg-track-filter)
+}
+[data-lg-strip] [data-lg-segment]:focus-visible{outline-offset:-3px}
+[data-lg-segmented][data-lg-scrollable]{max-width:100%;min-width:0;touch-action:pan-x pan-y}
+[data-lg-strip]{display:flex;width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;border-radius:inherit}
+[data-lg-strip]::-webkit-scrollbar{display:none}
+[data-lg-strip]>[data-lg-segment]{flex:1 0 auto;white-space:nowrap}
+[data-lg-ios=dark][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(235 235 245 / .30)}
+[data-lg-ios=light][data-lg-fallback] [data-lg-segment][data-selected]{background:white}
+/* Selection ink and the pressed fill are independent of the track material.
+   Use the same variable in the label texture, native DOM and fallback. */
+[data-lg-segmented][data-lg-selection=neutral]{--_lg-selection:#fff}
+[data-lg-segmented][data-lg-selection=neutral]:is([data-lg-tone=light],[data-lg-appearance=light]:not([data-lg-tone])){--_lg-selection:#000}
+[data-lg-segmented][data-lg-selection=blue]{--_lg-selection:#0091ff}
+[data-lg-segmented][data-lg-selection=blue]:is([data-lg-tone=light],[data-lg-appearance=light]:not([data-lg-tone])){--_lg-selection:#0066d3}
+[data-lg-track=toolbar][data-lg-ios][data-lg-selection=neutral]{--_lg-selection:var(--lg-segment-selected-color)}
+[data-lg-track=toolbar][data-lg-ios=dark][data-lg-selection=blue]{--_lg-selection:#0091ff}
+[data-lg-track=toolbar][data-lg-ios=light][data-lg-selection=blue]{--_lg-selection:#0066d3}
+[data-lg-selection=neutral][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(235 235 245 / .30)}
+[data-lg-selection=neutral][data-lg-fallback][data-lg-appearance=light] [data-lg-segment][data-selected]{background:white}
+[data-lg-selection=blue][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .34)}
+[data-lg-selection=blue][data-lg-fallback][data-lg-appearance=light] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .075)}
+[data-lg-segmented][data-lg-fallback][data-lg-recessed][data-lg-ios] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .34)}
+[data-lg-segmented][data-lg-fallback][data-lg-recessed][data-lg-ios=light] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .075)}
 :where([data-lg-segment]):disabled{cursor:default;opacity:var(--lg-disabled-opacity,.45)}
 :where([data-lg-segmented]):active [data-lg-segment]:focus,[data-lg-segment]:focus:not(:focus-visible){outline:none}
 @media(hover:hover) and (pointer:fine){
   :where([data-lg-fallback] [data-lg-segment]){transition:background-color 160ms ease-out}
   :where([data-lg-fallback] [data-lg-segment]:hover:not(:disabled,[data-selected])){background-color:rgb(0 0 0 / .05)}
   :where([data-lg-fallback][data-lg-appearance=dark] [data-lg-segment]:hover:not(:disabled,[data-selected])){background-color:rgb(255 255 255 / .08)}
+}
+:where([data-lg-preset^="ios-"]) [data-lg-switch]{
+  --lg-switch-width:64px;--lg-switch-height:28px;--lg-switch-thumb-width:37px
 }
 :where([data-lg-switch]){
   appearance:none;position:relative;display:inline-block;flex:none;box-sizing:border-box;
@@ -229,15 +297,12 @@ var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-p
  :where([data-lg-dot])::after{transition:transform 180ms ease-out,opacity 150ms ease-out}
  :where([data-lg-pages]:active){transform:scale(1.06)}
  :where([data-lg-pages]){transition:transform 200ms ease-out}
- :where([data-lg-tabbar][data-minimizable]){transition:width 320ms cubic-bezier(.2,.82,.22,1)}
+ /* Only the CSS fallback resizes. The renderer folds the glass and its labels together. */
+ :where([data-lg-tabbar][data-lg-fallback][data-minimizable]){transition:width 320ms cubic-bezier(.2,.82,.22,1)}
  @keyframes lg-tab-reveal{0%,10%{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
- :where([data-lg-tabbar][data-expanding] :is([data-lg-tab-label],[data-lg-tab]:not([data-selected])>[data-lg-tab-icon])){animation:lg-tab-reveal 160ms ease-out}
- :where([data-lg-tabbar][data-minimizable] [data-selected]>[data-lg-tab-icon]){transition:transform 180ms cubic-bezier(.2,.82,.22,1)}
- :where([data-lg-tabbar][data-minimized] [data-lg-tab-label]){transition:opacity 90ms ease-out}
- /* On touch screens the glass itself folds (see tabbar-fold.ts). */
- @media(pointer:coarse){
-  :where([data-lg-tabbar]:not([data-lg-fallback])),:where([data-lg-tabbar]:not([data-lg-fallback]) :is([data-lg-tab-icon],[data-lg-tab-label])){transition:none}
- }
+ :where([data-lg-tabbar][data-lg-fallback][data-expanding] :is([data-lg-tab-label],[data-lg-tab]:not([data-selected])>[data-lg-tab-icon])){animation:lg-tab-reveal 160ms ease-out}
+ :where([data-lg-tabbar][data-lg-fallback][data-minimizable] [data-selected]>[data-lg-tab-icon]){transition:transform 180ms cubic-bezier(.2,.82,.22,1)}
+ :where([data-lg-tabbar][data-lg-fallback][data-minimized] [data-lg-tab-label]){transition:opacity 90ms ease-out}
 }
 :where([data-lg-tabbar][data-minimized] [data-lg-tab-label]){opacity:0}
 :where([data-lg-tabbar][data-minimized] [data-lg-tab-icon]){transform:translateY(calc((12px + var(--lg-tab-gap,1px))/2))}
@@ -461,18 +526,29 @@ var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-p
 /* After control resets so background:none on buttons cannot erase the fallback. */
 :where([data-lg-fallback],[data-lg-group]:not([data-lg-entered]) [data-lg-button]){
   background-color:var(--lg-fallback-light,rgb(250 250 252 / .82));
-  box-shadow:inset 0 0 0 1px rgb(255 255 255 / .4),0 1px 5px rgb(0 0 0 / .14);
+  --_lg-fallback-rim:inset 0 0 0 1px rgb(255 255 255 / .4);
+  box-shadow:var(--_lg-fallback-rim),0 1px 5px rgb(0 0 0 / .14);
   -webkit-backdrop-filter:blur(8px) saturate(1.3);backdrop-filter:blur(8px) saturate(1.3)
 }
 :where([data-lg-fallback][inert]:is([data-lg-menu-popup],[data-lg-popover],[data-lg-dialog-popup])){
-  box-shadow:inset 0 0 0 1px rgb(255 255 255 / .4)
+  box-shadow:var(--_lg-fallback-rim)
 }
 :where([data-lg-fallback]:is([data-lg-tone=dark],[data-lg-appearance=dark]:not([data-lg-tone])),[data-lg-group][data-lg-appearance=dark]:not([data-lg-entered]) [data-lg-button]){
+  /* The dark renderer catches light along the lips. A solid white inset
+     flashes around the whole surface before the first frame arrives. */
+  --_lg-fallback-rim:inset 0 .5px 1px rgb(255 255 255 / .14),inset 0 -.5px 1px rgb(255 255 255 / .06);
   background-color:var(--lg-fallback-dark,rgb(44 44 46 / .82))
 }
+/* Automatic glass owns the ink even if the first reading agrees with
+   the OS appearance and the app page uses the opposite text color. */
+:where([data-lg-preset=ios-auto]) [data-lg-surface][data-lg-tone=light]:not([data-lg-labels]){color:var(--lg-label-light,#000)!important}
+:where([data-lg-preset=ios-auto]) [data-lg-surface][data-lg-tone=dark]:not([data-lg-labels]){color:var(--lg-label-dark,#fff)!important}
 [data-lg-surface][data-lg-appearance=dark][data-lg-tone=light]:not([data-lg-labels]){color:var(--lg-label-light,#000)!important}
 [data-lg-surface][data-lg-appearance=light][data-lg-tone=dark]:not([data-lg-labels]){color:var(--lg-label-dark,#fff)!important}
 [data-lg-surface][data-lg-fading]:not([data-lg-labels],[data-lg-lifted]){transition:color ${c}s cubic-bezier(.45,0,.55,1)!important}
+[data-lg-preset=ios-auto] [data-lg-surface][data-lg-backdrop][data-lg-fading]{
+  transition:background-color ${c}s ease,color ${c}s ease!important
+}
 }
 `, _ = /* @__PURE__ */ new WeakSet();
 function v(e = typeof document > "u" ? void 0 : document) {
@@ -553,30 +629,194 @@ function D(e, t, n, r, i) {
 	};
 }
 //#endregion
-//#region vendor/moerat/src/motion/range.ts
-var O = (e, t, n) => Math.min(Math.max(e, t), n);
-function k(e, { min: t, max: n, step: r }) {
-	if (!(n > t)) return t;
-	let i = O(e, t, n);
-	if (r > 0) {
-		i = t + Math.round((i - t) / r) * r;
-		let e = (String(r).split(".")[1] ?? "").length;
-		i = O(Number(i.toFixed(e)), t, n);
-	}
-	return i;
+//#region vendor/moerat/src/core/tint.ts
+var O = (e) => Math.min(1, Math.max(0, e));
+function k(e) {
+	return e === "clear" ? 0 : e === "tinted" ? 1 : e === void 0 || e === "default" || !Number.isFinite(e) ? .5 : O(e);
 }
-var A = (e, { min: t, max: n }) => n > t ? O((e - t) / (n - t), 0, 1) : 0, j = (e, t, n) => k(n.min + (t > 0 ? O(e / t, 0, 1) : 0) * (n.max - n.min), n);
 //#endregion
-//#region vendor/moerat/src/core/rubber-band.ts
-function M(e, t, n = .55) {
-	return !(t > 0) || e === 0 ? 0 : Math.sign(e) * (1 - 1 / (Math.abs(e) * n / t + 1)) * t;
+//#region vendor/moerat/src/core/ios.ts
+function A(e, t, n, r) {
+	return n + (e < .5 ? t - n : r - n) * Math.abs(2 * e - 1);
 }
-function N(e, t, n, r, i = n) {
-	let a = e.x < t.x ? e.x - t.x : e.x > t.x + t.width ? e.x - t.x - t.width : 0, o = e.y < t.y ? e.y - t.y : e.y > t.y + t.height ? e.y - t.y - t.height : 0;
+function j(e, t, n, r, i) {
+	return e <= .5 ? t + (n - t) * (e / .5) : e < .8 ? n + (r - n) * ((e - .5) / .3) : e === .8 ? r : i + (r - i) * ((1 - e) / .2);
+}
+function M(e) {
+	return j(e, .76, .3, .1, 0);
+}
+function N(e) {
+	let t = k(e), n = j(t, 67, 73, 57, 49);
 	return {
-		x: M(a, n, r),
-		y: M(o, i, r)
+		"--lg-icon-fill": `rgb(${n} ${n} ${n} / ${j(t, .41, .41, .64, .71)})`,
+		"--lg-icon-filter": `blur(18px) saturate(1.55) brightness(1.36) opacity(${1 - M(t)})`
+	};
+}
+function P(e, t, n) {
+	let r = Math.max(0, Math.min(1, (128 - n) / 84)) * (t > .5 ? 1.5 - t : 1), i = e ? 32 : A(t, 103, 135, 183) - 3 * r, a = e ? A(t, 123, 116, 76) + 18 * r : A(t, 185, 201, 222) - 6 * r, o = e ? A(t, 146, 121, 83) + 64 * r : 254 - r, s = (o - i) / 255, c = 128 / 255, l = ((a - i) / 128 - s) / (1 - c), u = l > s ? c / (1 - Math.sqrt((o - a) / (o - i))) : 1, d = u < 1 ? s / (u * u) : l;
+	return {
+		lift: i / 255,
+		gain: u < 1 ? 2 * s / u : s + d,
+		curve: d,
+		frost: A(t, 6, 10, 17),
+		saturation: e ? A(t, 1.08, .91, .48) + .12 * r : A(t, 1.08, .91, .51)
+	};
+}
+var F = {
+	picker: {
+		dark: [
+			[
+				52,
+				128,
+				167
+			],
+			[
+				52,
+				128,
+				167
+			],
+			[
+				52,
+				128,
+				166
+			],
+			[
+				49,
+				106,
+				135
+			],
+			[
+				52,
+				90,
+				109
+			]
+		],
+		light: [
+			[
+				106,
+				170,
+				234
+			],
+			[
+				120,
+				177,
+				234
+			],
+			[
+				133,
+				184,
+				234
+			],
+			[
+				153,
+				193,
+				234
+			],
+			[
+				169,
+				203,
+				234
+			]
+		]
+	},
+	glass: {
+		dark: [
+			[
+				32,
+				132,
+				183
+			],
+			[
+				32,
+				132,
+				183
+			],
+			[
+				32,
+				132,
+				183
+			],
+			[
+				28,
+				103,
+				141
+			],
+			[
+				32,
+				82,
+				107
+			]
+		],
+		light: [
+			[
+				105,
+				179,
+				251
+			],
+			[
+				121,
+				186,
+				251
+			],
+			[
+				136,
+				193,
+				251
+			],
+			[
+				158,
+				204,
+				251
+			],
+			[
+				178,
+				215,
+				251
+			]
+		]
+	}
+};
+function I(e, t, n, r) {
+	let i = F[t][e ? "light" : "dark"], a = Math.min(3, Math.floor(n * 4)), o = i[a][r];
+	return o + (i[a + 1][r] - o) * (n * 4 - a);
+}
+function L(e, t, n, r, i = "picker") {
+	let a = k(n), o = i === "toolbar" ? "glass" : i, s = I(e, o, a, 0), c = I(e, o, a, 1), l = i === "toolbar" && e, u = 1 - ((l ? 254 : I(e, o, a, 2)) - s) / 255, d = s / u, f = M(a), p, m, h;
+	if (!e && i === "glass") {
+		let e = 1.42;
+		p = (e - f) / (1 - f), m = (1.92 - f) / (e - f), h = 13;
+	} else p = (c - s) / 128 / (1 - u), h = l ? A(a, 3, 4.5, 11) : e ? A(a, 4, 8, 15) : A(a, 5, 10, 16), m = l ? A(a, 2.55, 2.25, 1.15) : o === "glass" ? A(a, 1.2, 1.03, .6) : e ? A(a, 1.6, 1.74, 1.04) : A(a, 1.33, 1.33, .87);
+	return {
+		"--lg-track-tint": r ? `color-mix(in srgb, ${r} ${e ? 90 : 66}%, transparent)` : "transparent",
+		"--lg-track-fill": t ? `rgba(${d},${d},${d + (o === "glass" ? 0 : e ? 1 : 3) / u},${u})` : "rgba(120,120,128,.24)",
+		"--lg-track-filter": t ? `blur(${h}px) saturate(${m}) brightness(${p}) opacity(${1 - f})` : "blur(8px)"
 	};
 }
 //#endregion
-export { s as S, f as _, A as a, c as b, w as c, E as d, l as f, v as g, h, j as i, C as l, u as m, N as n, S as o, d as p, k as r, x as s, M as t, D as u, p as v, i as x, m as y };
+//#region vendor/moerat/src/motion/range.ts
+var R = (e, t, n) => Math.min(Math.max(e, t), n);
+function z(e, { min: t, max: n, step: r }) {
+	if (!(n > t)) return t;
+	let i = R(e, t, n);
+	if (r > 0) {
+		i = t + Math.round((i - t) / r) * r;
+		let e = (String(r).split(".")[1] ?? "").length;
+		i = R(Number(i.toFixed(e)), t, n);
+	}
+	return i;
+}
+var B = (e, { min: t, max: n }) => n > t ? R((e - t) / (n - t), 0, 1) : 0, V = (e, t, n) => z(n.min + (t > 0 ? R(e / t, 0, 1) : 0) * (n.max - n.min), n);
+//#endregion
+//#region vendor/moerat/src/core/rubber-band.ts
+function H(e, t, n = .55) {
+	return !(t > 0) || e === 0 ? 0 : Math.sign(e) * (1 - 1 / (Math.abs(e) * n / t + 1)) * t;
+}
+function U(e, t, n, r, i = n) {
+	let a = e.x < t.x ? e.x - t.x : e.x > t.x + t.width ? e.x - t.x - t.width : 0, o = e.y < t.y ? e.y - t.y : e.y > t.y + t.height ? e.y - t.y - t.height : 0;
+	return {
+		x: H(a, n, r),
+		y: H(o, i, r)
+	};
+}
+//#endregion
+export { p as C, s as D, i as E, f as S, c as T, l as _, B as a, h as b, P as c, S as d, x as f, E as g, D as h, V as i, L as l, C as m, U as n, N as o, w as p, z as r, M as s, H as t, k as u, d as v, m as w, v as x, u as y };

@@ -8,10 +8,14 @@ import type {
 } from "react";
 import type { Appearance, MaterialKind, Rect, Rgba } from "../protocol";
 import type { RadiusSpec } from "../core/geometry";
+import { transformOnlyChange } from "../scene/stacking";
+import { trackStyle } from "../core/ios";
 import type { LensLayout, LensMachine } from "../motion/lens";
 import type { BarFold } from "./tabbar-fold";
 import {
+  GroupContext,
   SurfaceContext,
+  SceneContext,
   capturePointer,
   chain,
   pointIn,
@@ -23,10 +27,14 @@ import {
   useGlassEngine,
   useGlassScene,
   useGlassSurface,
+  useGlassTone,
   useIsomorphicLayoutEffect,
   useMergedRef,
   useSurfaceMotion,
 } from "./hooks";
+
+const darkPill: Rgba = [0.925, 0.925, 0.97, 0.30];
+const lightPill: Rgba = [1, 1, 1, 1];
 
 interface SegmentedContext {
   readonly value: string | null;
@@ -48,6 +56,8 @@ export interface GlassSegmentedProps extends Omit<
   onValueChange?: (value: string) => void;
   /** Tabs (`tablist`/`tab`) or a choice (`radiogroup`/`radio`). Default: "tabs". */
   kind?: "tabs" | "radio";
+  /** Keep long category lists inside a fixed glass track. Swipe to reveal more. */
+  scrollable?: boolean;
   disabled?: boolean;
   /**
    * Highlights along the rim that follow the pointer, or the device's tilt where the browser
@@ -56,13 +66,25 @@ export interface GlassSegmentedProps extends Omit<
   specular?: boolean;
   material?: MaterialKind;
   tint?: string | null;
+  /**
+   * Floating regular iOS controls use the system picker rail by default.
+   * Choose "glass" for a single layer matching a glass button or "toolbar"
+   * for the 48 pt floating toolbar with a translucent recessed selection.
+   */
+  track?: "picker" | "glass" | "toolbar";
+  /**
+   * "neutral" uses the system label color for the chosen track.
+   * "blue" uses a blue accent and a darkened selection, as on a tab bar.
+   * Omit for the control's default (neutral iOS picker, blue tabs and Moerat).
+   */
+  selectionStyle?: "neutral" | "blue";
   /** The bar's corners. Default: "capsule". */
   radius?: RadiusSpec;
   /** The pill's corners. Default: the bar's less the pill's inset, concentric with the bar. */
   segmentRadius?: RadiusSpec;
   /**
    * Draw labels in the glass instead of using native text and icons, so the lifted lens
-   * magnifies and bends them at its rim. Default: true.
+   * magnifies and bends them at its rim. Defaults off for scrolling iOS strips.
    */
   labelsInGlass?: boolean;
   bleed?: number;
@@ -92,15 +114,18 @@ export function GlassSegmented({
   defaultValue = null,
   onValueChange,
   kind = "tabs",
+  scrollable = false,
   disabled = false,
   specular,
   material,
   tint,
   radius = "capsule",
   segmentRadius,
-  labelsInGlass = true,
+  labelsInGlass: drawLabels,
   bleed,
   floating = false,
+  track = "picker",
+  selectionStyle,
   appearance,
   name,
   ref,
@@ -113,13 +138,35 @@ export function GlassSegmented({
   onLostPointerCapture,
   onKeyDown,
   fold,
+  suspendLens = false,
   ...props
 }: GlassSegmentedProps & {
   /** @internal The tab bar's minimize motion, which reshapes the glass while it is set. */
   fold?: RefObject<BarFold | null>;
+  /** @internal A compact or moving tab bar accepts clicks without starting a lens drag. */
+  suspendLens?: boolean;
 }) {
   const scene = useGlassScene();
   const tabBar = "data-lg-tabbar" in props;
+  const parentScene = useContext(SceneContext);
+  const preset = parentScene?.preset;
+  const automatic = preset === "ios-auto";
+  const ios = !!preset?.startsWith("ios-") && !tabBar;
+  // The scene is reconfigured in a layout effect. Read the new preset
+  // directly so a style switch cannot keep the previous track color.
+  const lightPreset = appearance ? appearance === "light" : automatic
+    ? (parentScene?.fallback ?? scene?.appearance) === "light"
+    : preset === "ios-light";
+  const strip = useRef<HTMLDivElement>(null);
+  // Scrolled labels can move outside the cached texture. Keep those in the DOM.
+  const labelsInGlass = drawLabels ?? !(ios && scrollable);
+  const group = useContext(GroupContext);
+  const regular = (material ?? parentScene?.material) === "regular";
+  // One standalone rail can use a CSS backdrop. Groups need the shared
+  // renderer. Wait until mount so the first render matches the server.
+  const nativeTrack = ios && regular && !group && !!parentScene?.root &&
+    typeof globalThis.CSS?.supports === "function" && (!tint || CSS.supports("color", "color-mix(in srgb, red, blue)")) && (CSS.supports("backdrop-filter", "blur(1px)") ||
+      CSS.supports("-webkit-backdrop-filter", "blur(1px)"));
   const engine = useGlassEngine();
   const [value, setValue] = useControllable<string | null>(valueProp, defaultValue, (next) => {
     if (next !== null) onValueChange?.(next);
@@ -127,7 +174,7 @@ export function GlassSegmented({
   const [lensHeight, setLensHeight] = useState(0);
   const [overhang, setOverhang] = useState(0);
   // A regular tab bar has a panel's shadow, but follows nearby controls as the page scrolls.
-  const floatingControl = floating && (material ?? scene?.material) === "regular";
+  const floatingControl = floating && regular;
   const {
     ref: surfaceRef,
     surface,
@@ -143,13 +190,21 @@ export function GlassSegmented({
     overhang,
     body: true,
     floating: floating && !floatingControl,
-    shadowLift: floatingControl ? 1 : 0,
+    shadowLift: floatingControl && !ios ? 1 : 0,
     appearance,
     steady: !!fold,
   });
+  const toolbar = ios && floatingControl && track === "toolbar" && !scrollable;
+  const trackStyleName = track === "toolbar" && !toolbar ? "glass" : track;
+  const followsTone = toolbar || automatic;
+  const tone = useGlassTone(followsTone ? surface : null);
+  const light = followsTone && tone ? tone === "light" : lightPreset;
+  const recessed = toolbar || (ios && floatingControl && trackStyleName === "glass" && light);
+  const grow = toolbar && props.style?.scale === undefined;
   const mergedRef = useMergedRef<HTMLDivElement>(surfaceRef, ref);
   const selectionColor = useRef<Rgba | undefined>(undefined);
-  const profileRef = useRef(floating);
+  const profile = toolbar ? "iosToolbar" : ios ? "ios" : floating ? "tabBar" : "segmented";
+  const profileRef = useRef(profile);
   const machineRef = useRef<LensMachine | null>(null);
   const layoutRef = useRef<{ layout: LensLayout; values: string[] } | null>(null);
   /** Each segment's resting pill, as the lens has them. */
@@ -171,11 +226,20 @@ export function GlassSegmented({
       const layout = layoutRef.current?.layout;
       if (!machine || !layout || !engine) return { shapes: [], moving: false };
       const frame = machine.advance(dt, now);
+      // Scale the composited face, label texture and lens together. The hit
+      // testing helpers map screen coordinates back to the unscaled layout.
+      if (grow && bar) bar.style.scale = String(1 + 0.06 * frame.lift);
       const shapes = engine.lensShapes(frame, {
         bar: radius,
         segment: segmentRadius ?? null,
         restBar: layout.bar,
         selectionColor: selectionColor.current,
+        // No explicit tint lets the bar shader choose its darkening pill
+        // in both appearances. The neutral picker needs a separate fill.
+        pillTint: !recessed && (selectionStyle ? selectionStyle === "neutral" : ios)
+          ? ((ios || automatic ? light : (appearance ?? scene?.appearance) === "light") ? lightPill : darkPill)
+          : undefined,
+        nativeTrack,
         tabBar,
       });
       const folded = fold?.current?.(shapes, layout.bar, slots.current, now, dt);
@@ -184,8 +248,10 @@ export function GlassSegmented({
         : { shapes, moving: frame.moving };
     },
     "still",
+    { movesLayout: grow },
   );
 
+  useIsomorphicLayoutEffect(() => wake(), [wake, ios, light, nativeTrack, selectionStyle, recessed]);
   const measure = useCallback((): { layout: LensLayout; values: string[] } | null => {
     if (!bar) return null;
     const items = [...bar.querySelectorAll<HTMLButtonElement>(segmentSelector)].filter(
@@ -223,11 +289,11 @@ export function GlassSegmented({
         }
       : measured.layout;
     slots.current = layout.segments;
-    if (!machineRef.current || profileRef.current !== floating) {
-      profileRef.current = floating;
+    if (!machineRef.current || profileRef.current !== profile) {
+      profileRef.current = profile;
       machineRef.current = engine.createLensMachine(layout, index, {
         reducedMotion: prefersReducedMotion,
-        profile: floating ? "tabBar" : "segmented",
+        profile,
       });
     } else {
       machineRef.current.layout(layout);
@@ -235,12 +301,12 @@ export function GlassSegmented({
         // The tabs a folding bar brings back are in new places: the pill starts on its own.
         machineRef.current.select(index, !fold?.current);
     }
-    const room = engine.lensRoom(layout, floating ? "tabBar" : "segmented");
+    const room = engine.lensRoom(layout, profile);
     setLensHeight(room.lensHeight);
     setOverhang(room.overhang);
     wake();
     return machineRef.current;
-  }, [bar, measure, wake, engine, floating, fold, tabBar]);
+  }, [bar, measure, wake, engine, profile, fold, tabBar]);
 
   // Layout: on mount, on resize of the bar or any segment, and when segments come and go.
   useIsomorphicLayoutEffect(() => {
@@ -265,19 +331,33 @@ export function GlassSegmented({
       attributes: true,
       attributeFilter: ["disabled", "data-value"],
     });
-    const colors = new MutationObserver(() => {
+    const colors = new MutationObserver((changes) => {
       if (!engine) return;
+      if (grow && changes.every(change => change.attributeName === "style" &&
+        transformOnlyChange(change.oldValue, bar.getAttribute("style")))) return;
       selectionColor.current =
         engine.resolveColor("var(--_lg-selection, #0091ff)", bar) ?? undefined;
       wake();
     });
-    colors.observe(bar, { attributes: true, attributeFilter: ["style", "class", "data-lg-tone"] });
+    colors.observe(bar, { attributes: true, attributeOldValue: grow, attributeFilter: ["style", "class", "data-lg-tone", "data-lg-appearance", "data-lg-ios", "data-lg-selection"] });
     return () => {
       colors.disconnect();
       resize?.disconnect();
       mutations.disconnect();
     };
-  }, [bar, relayout, engine, wake]);
+  }, [bar, relayout, engine, wake, grow]);
+
+  // The strip is a native scroller. Only its segments move, never the glass body.
+  useIsomorphicLayoutEffect(() => {
+    const row = strip.current;
+    const item = row?.querySelector<HTMLElement>("[data-lg-segment][data-selected]");
+    if (!row || !item) return;
+    const r = rectIn(item, row);
+    row.scrollTo({
+      left: row.scrollLeft + r.x + (r.width - row.clientWidth) / 2,
+      behavior: prefersReducedMotion() ? "instant" : "smooth",
+    });
+  }, [scrollable, value]);
 
   // The selection from outside (a click, the keyboard, a controlled value).
   useIsomorphicLayoutEffect(() => {
@@ -324,7 +404,7 @@ export function GlassSegmented({
   };
 
   const press = (point: { x: number; y: number }): boolean => {
-    if (disabled) return false;
+    if (disabled || suspendLens) return false;
     const machine = relayout();
     const index = segmentAt(point);
     if (!machine || index === null) return false;
@@ -362,7 +442,7 @@ export function GlassSegmented({
     wake();
   }, [disabled, wake]);
 
-  const padded = useDragPad(scene, bar, { down: press, move, up: release }, !disabled);
+  const padded = useDragPad(scene, bar, { down: press, move, up: release }, !disabled && !scrollable && !suspendLens);
 
   const select = useCallback((next: string) => setValue(next), [setValue]);
   const context = useMemo<SegmentedContext>(
@@ -422,11 +502,22 @@ export function GlassSegmented({
     <>
       <div
         {...props}
+        style={{
+          ...(nativeTrack && trackStyle(light, floating, parentScene?.tintAmount, tint, trackStyleName)),
+          ...(grow && { scale: "1" }),
+          ...props.style,
+        }}
         ref={mergedRef}
         role={kind === "radio" ? "radiogroup" : "tablist"}
         aria-orientation="horizontal"
         aria-disabled={disabled || undefined}
         data-lg-segmented=""
+        data-lg-selection={selectionStyle}
+        data-lg-ios={ios ? (light ? "light" : "dark") : undefined}
+        data-lg-backdrop={nativeTrack || undefined}
+        data-lg-track={toolbar || (nativeTrack && floating) ? trackStyleName : undefined}
+        data-lg-recessed={recessed || undefined}
+        data-lg-scrollable={scrollable || undefined}
         data-lg-native-labels={!labelsInGlass || undefined}
         onKeyDown={chain(keyDown, onKeyDown)}
         onPointerDown={chain((event: PointerEvent<HTMLDivElement>) => {
@@ -470,7 +561,11 @@ export function GlassSegmented({
         }, onLostPointerCapture)}
       >
         <SurfaceContext value={surface}>
-          <Context value={context}>{children}</Context>
+          <Context value={context}>
+            {scrollable ? (
+              <div data-lg-strip="" ref={strip} onScroll={relayout}>{children}</div>
+            ) : children}
+          </Context>
         </SurfaceContext>
       </div>
       {kind === "radio" && name !== undefined && (

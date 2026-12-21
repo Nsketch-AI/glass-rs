@@ -16,7 +16,7 @@ interface CompactBox {
 /** The bar's shapes at `progress` from expanded (0) to compact (1). */
 export declare function foldShapes(shapes: readonly Shape[], bar: Rect, slots: readonly Rect[], anchor: number, compact: CompactBox, progress: number): Shape[];
 /**
- * Folds a tab bar to its active tab and back on touch screens. The bar keeps its expanded box
+ * Folds a tab bar to its active tab and back. The bar keeps its expanded box
  * throughout, so the canvas never changes size mid-motion: the glass inside it is reshaped, and
  * the tabs are moved to match the frame that is on screen rather than the one being prepared.
  */

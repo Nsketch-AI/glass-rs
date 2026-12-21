@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { GlassScene, GlassSegmented, GlassVideo } from "@nsketch-ai/glass";
 
 // Compare a full motion trace before and after loading Rust, using the pinned
-// Moerat equations as the independent JS reference. Exercise both drag profiles.
+// Moerat equations as the independent JS reference. Exercise all three drag profiles.
 async function loadMotion() {
   const bundle = await build({
     configFile: false,
@@ -50,7 +50,7 @@ test("Moerat drag, stretch, reversal, edge resistance and release match in WASM"
   const api = await loadMotion();
   const run = () =>
     [60, 120].flatMap((hz) =>
-      ["tabBar", "segmented"].map((profile) => trace(api, hz, profile)),
+      ["tabBar", "segmented", "ios"].map((profile) => trace(api, hz, profile)),
     );
   const before = run();
   assert.ok(
@@ -66,6 +66,143 @@ test("Moerat drag, stretch, reversal, edge resistance and release match in WASM"
   compare(expected, solve());
   compare(before, run());
 });
+const picker = {
+  bar: { x: 0, y: 0, width: 240, height: 32 },
+  segments: [2, 82, 162].map((x) => ({ x, y: 2, width: 76, height: 28 })),
+  dpr: 3,
+};
+test("iOS picker keeps a 32 pt track fixed through lift, drag and release at 60 and 120 Hz", async () => {
+  const api = await loadMotion();
+  await api.preloadGlass();
+  for (const hz of [60, 120]) {
+    const m = api.createLensMachine(picker, 1, { profile: "ios" });
+    let frame;
+    const step = (i) => {
+      frame = m.advance(1 / hz, (i * 1000) / hz);
+      assert.deepEqual(frame.bar, picker.bar);
+      assert.equal(frame.barLight, 0);
+    };
+    m.press(1, { x: 120, y: 16 }, 0);
+    for (let i = 1; i <= hz / 2; i++) step(i);
+    assert.ok(Math.abs(frame.lens.width - 100) < 0.2);
+    assert.ok(Math.abs(frame.lens.height - 44) < 0.2);
+    m.move({ x: 270, y: 16 });
+    let widest = 0;
+    for (let i = hz / 2 + 1; i <= hz; i++) {
+      step(i);
+      widest = Math.max(widest, frame.lens.width);
+    }
+    assert.ok(widest > 101 && widest < 116);
+    // The lens yields beyond the last slot while its bar stays anchored.
+    assert.ok(frame.lens.x + frame.lens.width / 2 > 208);
+    assert.ok(frame.lens.width < 100 && frame.lens.height > 44);
+    assert.equal(m.release(true, 1000), 2);
+    for (let i = hz + 1; i <= hz * 2; i++) {
+      step(i);
+      if (i === hz + hz / 10) {
+        assert.ok(frame.lift > 0 && frame.lift < 0.7);
+        assert.ok(frame.pillAlpha > 0 && frame.pillAlpha < 0.6);
+      }
+    }
+    assert.equal(frame.lift, 0);
+    assert.equal(frame.pillAlpha, 1);
+    assert.equal(frame.pill.x, 162);
+  }
+});
+test("iOS video picker follows the measured lift and restores the selection without a second fade", async () => {
+  const { createLensMachine, lensShapes, preloadGlass } = await loadMotion();
+  await preloadGlass();
+  for (const hz of [60, 120]) {
+    const machine = createLensMachine(picker, 2, { profile: "ios" });
+    let elapsed = 0;
+    function step() {
+      elapsed += 1000 / hz;
+      return machine.advance(1 / hz, elapsed);
+    }
+    machine.press(2, { x: 200, y: 16 }, 0);
+    for (let i = 1; i <= hz / 2; i++) {
+      machine.move({ x: Math.max(40, 200 - (400 * i) / hz), y: 16 });
+      const frame = step();
+      if (i === hz / 12) {
+        // At 83 ms the native white selection still has a milky fill.
+        assert.ok(frame.pillAlpha > 0.35 && frame.pillAlpha < 0.45);
+        assert.ok(frame.pillAlpha > 1 - frame.lift);
+      }
+      if (i === hz / 3) {
+        assert.ok(Math.abs(frame.lens.width - 108) < 1.5);
+        assert.ok(Math.abs(frame.lens.height - 40) < 1);
+      }
+    }
+    assert.equal(machine.release(true, elapsed), 0);
+    const frames = Array.from({ length: hz / 2 }, step);
+    const at = (ms) => frames[Math.round((ms * hz) / 1000) - 1];
+    assert.ok(Math.abs(at(100).pillAlpha - 0.48) < 0.06);
+    assert.ok(Math.abs(at(167).pillAlpha - 0.73) < 0.05);
+    for (let i = 1; i < frames.length; i++)
+      assert.ok(
+        frames[i].pillAlpha >= frames[i - 1].pillAlpha,
+        `opacity reversal at frame ${i} (${hz} Hz)`,
+      );
+    assert.ok(at(220).pillAlpha > 0.87);
+    assert.ok(at(450).pillAlpha > 0.99);
+    const shapes = lensShapes(at(220), {
+      restBar: picker.bar,
+      bar: "capsule",
+      segment: null,
+      nativeTrack: true,
+    });
+    assert.equal(shapes.find((shape) => shape.role === "pill").light, 0);
+  }
+});
+
+test("interrupting the iOS picker release preserves the current fill and respects reduced motion", async () => {
+  const { createLensMachine } = await loadMotion();
+  let reduced = false;
+  const machine = createLensMachine(picker, 1, {
+    profile: "ios",
+    reducedMotion: () => reduced,
+  });
+  const point = { x: 120, y: 16 };
+  machine.press(1, point, 0);
+  machine.advance(0.5, 500);
+  machine.release(true, 500);
+  const before = machine.advance(0.22, 720);
+  machine.press(1, point, 720);
+  const after = machine.advance(0, 720);
+  assert.equal(after.pillAlpha, before.pillAlpha);
+  assert.ok(machine.advance(0.05, 770).pillAlpha < after.pillAlpha);
+  machine.advance(0.45, 1220);
+  machine.release(true, 1220);
+  const early = machine.advance(0.1, 1320);
+  assert.ok(machine.advance(0.12, 1440).pillAlpha > early.pillAlpha);
+  reduced = true;
+  const still = machine.advance(1 / 60, 1457);
+  assert.equal(still.pillAlpha, 1);
+  assert.equal(still.lift, 0);
+});
+
+test("iOS track markup is stable before hydration on a dark device", () => {
+  const render = () => renderToString(createElement(
+    GlassScene, { preset: "ios-auto" },
+    createElement(GlassSegmented, {
+      material: "regular", floating: true, track: "glass",
+      items: [{ label: "A", value: "a" }, { label: "B", value: "b" }],
+    }),
+  ));
+  const server = render();
+  const { CSS, matchMedia } = globalThis;
+  try {
+    globalThis.CSS = { supports: () => true };
+    globalThis.matchMedia = () => ({ matches: true });
+    assert.equal(render(), server);
+  } finally {
+    if (CSS === undefined) delete globalThis.CSS;
+    else globalThis.CSS = CSS;
+    if (matchMedia === undefined) delete globalThis.matchMedia;
+    else globalThis.matchMedia = matchMedia;
+  }
+});
+
 test("package renders a video and radio group on the server", () => {
   const html = renderToString(
     createElement(
@@ -108,5 +245,301 @@ test("canvas includes the full shadow and grows for a pull in any direction", as
   for (const delta of [{ x: -42 }, { x: 42 }, { y: -42 }, { y: 42 }]) {
     assert.equal(room(compact, delta), 168);
     assert.equal(room(168, {}), 168);
+  }
+});
+
+test("live texture reads respect object-fit, scroll, separate controls and filtering", async () => {
+  const { sampledTexels } = await loadMotion();
+  const item = {
+    rect: { x: 20, y: 220, width: 200, height: 100 },
+    source: { x: 100, y: 20, width: 400, height: 200 },
+  };
+  const sample = (boxes, dy = -200) =>
+    sampledTexels(item, -10, dy, boxes, 2, 600, 240);
+  const buttons = [
+    [10, 20, 50, 60],
+    [170, 20, 210, 60],
+  ];
+  assert.deepEqual(sample(buttons, 0), []);
+  assert.deepEqual(sample(buttons), [
+    [99, 19, 182, 102],
+    [418, 19, 501, 102],
+  ]);
+  assert.deepEqual(sample([[0, 0, 300, 400]]), [[99, 19, 501, 221]]);
+  assert.deepEqual(sample([[10, 20, 50, 60]], -220), [[99, 58, 182, 142]]);
+  assert.deepEqual(
+    sampledTexels(
+      { ...item, rect: { ...item.rect, width: 0 } },
+      0,
+      0,
+      buttons,
+      3,
+      600,
+      240,
+    ),
+    [],
+  );
+});
+
+test("the sampling region follows the stretched lens, never the shadow or an off-track pill", async () => {
+  const { readBounds, frostReach, resolveMaterial } = await loadMotion();
+  const body = { ...layout.bar, x: 0, y: 0 };
+  const shape = { alpha: 1, lift: 0, magnify: 1, role: "body", rect: body };
+  const pill = { ...shape, role: "pill", rect: { ...body, x: 500 } };
+  assert.deepEqual(readBounds({ shapes: [shape, pill] }), [-4, -4, 264, 44]);
+  const lens = { ...shape, role: "lens", lift: 1, rect: { ...body, x: -30 } };
+  assert.ok(readBounds({ shapes: [shape, lens] })[0] < -34);
+  assert.equal(frostReach(0), 0);
+  assert.ok(frostReach(10) > 25);
+  const opts = {
+    appearance: "dark",
+    kind: "regular",
+    width: 240,
+    height: 40,
+    tint: null,
+  };
+  const base = resolveMaterial(opts),
+    ios = resolveMaterial({ ...opts, preset: "ios-dark" });
+  assert.ok(ios.shine < base.shine);
+  for (const k of ["pull", "bezel", "falloff", "dispersion", "frost"])
+    assert.equal(base[k], ios[k]);
+});
+
+test("iOS 27 regular glass matches sampled tones across the tint range", async () => {
+  const { resolveMaterial } = await loadMotion();
+  const anchors = {
+    dark: [
+      [32, 123, 146],
+      [32, 116, 121],
+      [32, 76, 83],
+    ],
+    light: [
+      [103, 185, 254],
+      [135, 201, 254],
+      [183, 222, 254],
+    ],
+  };
+  for (const appearance of ["light", "dark"]) {
+    const options = {
+      appearance,
+      preset: "ios-" + appearance,
+      width: 224,
+      height: 128,
+      tint: null,
+    };
+    for (let step = 0; step <= 100; step++) {
+      const amount = step / 100;
+      const face = resolveMaterial({
+        ...options,
+        kind: "regular",
+        tintAmount: amount,
+      });
+      const response = (value) => {
+        const x = Math.min(value / 255, face.gain / (2 * face.curve));
+        return 255 * (face.lift + x * (face.gain - face.curve * x));
+      };
+      if (step % 50 === 0) {
+        assert.deepEqual(
+          [0, 128, 255].map((x) => Math.round(response(x))),
+          anchors[appearance][step / 50],
+        );
+      }
+      for (let x = 1; x <= 255; x++)
+        assert.ok(response(x) >= response(x - 1) - 1e-5);
+    }
+    const clear = { ...options, kind: "clear" };
+    assert.deepEqual(
+      resolveMaterial({ ...clear, tintAmount: 0 }),
+      resolveMaterial({ ...clear, tintAmount: 1 }),
+    );
+    for (const [name, amount] of [
+      ["clear", 0],
+      ["default", 0.5],
+      ["tinted", 1],
+    ]) {
+      const regular = { ...options, kind: "regular" };
+      assert.deepEqual(
+        resolveMaterial({ ...regular, tintAmount: name }),
+        resolveMaterial({ ...regular, tintAmount: amount }),
+      );
+    }
+  }
+});
+
+test("small controls transmit highlights without changing Moerat", async () => {
+  const { resolveMaterial } = await loadMotion();
+  const opts = {
+    kind: "regular",
+    appearance: "dark",
+    width: 44,
+    height: 44,
+    tint: null,
+  };
+  assert.deepEqual(
+    resolveMaterial(opts),
+    resolveMaterial({ ...opts, preset: "moerat" }),
+  );
+  const small = resolveMaterial({ ...opts, preset: "ios-dark" });
+  const large = resolveMaterial({
+    ...opts,
+    preset: "ios-dark",
+    width: 224,
+    height: 128,
+  });
+  assert.ok(small.gain - small.curve > large.gain - large.curve);
+  assert.equal(small.lift, large.lift);
+});
+
+test("Clear preserves the backdrop or follows the iOS system curve independently of Regular tint", async () => {
+  const { resolveMaterial } = await loadMotion();
+  for (const appearance of ["dark", "light"]) {
+    const options = {
+      appearance,
+      width: 144,
+      height: 144,
+      kind: "clear",
+      tint: null,
+    };
+    const ios = { ...options, preset: "ios-" + appearance };
+    const reference = resolveMaterial(options);
+    for (const tintAmount of [0, 0.5, 1]) {
+      assert.deepEqual(resolveMaterial({ ...ios, tintAmount }), reference);
+      const system = resolveMaterial({
+        ...ios,
+        tintAmount,
+        clearStyle: "system",
+      });
+      assert.deepEqual(
+        [0, 128, 255].map((value) => {
+          const x = value / 255;
+          return Math.round(
+            255 * (system.lift + x * (system.gain - system.curve * x)),
+          );
+        }),
+        [32, 154, 255],
+      );
+    }
+  }
+});
+
+test("the light Photos toolbar preserves contrast over video and returns to its resting size", async () => {
+  const { adaptMaterial, resolveMaterial, resolveTone, createLensMachine } =
+    await loadMotion();
+  const input = {
+    kind: "regular",
+    appearance: "light",
+    flips: true,
+    toolbar: true,
+  };
+  const light = resolveMaterial({
+    ...input,
+    preset: "ios-light",
+    width: 260,
+    height: 48,
+    tint: null,
+  });
+  const reading = (luma) => ({ luma, contrast: 0, bright: 0, detail: 0 });
+  assert.equal(resolveTone(input, reading(0.23), "light"), "light");
+  assert.equal(resolveTone(input, reading(0.02), "light"), "dark");
+  assert.equal(resolveTone(input, reading(0.1), "dark"), "dark");
+  assert.equal(resolveTone(input, reading(0.23), "dark"), "light");
+  assert.equal(adaptMaterial(light, reading(1), "light", 0, true).dim, 0);
+  assert.equal(adaptMaterial(light, reading(0.2), "light").dim, 0);
+  assert.ok(adaptMaterial(light, reading(0.2), "light", 0, true).dim > 0.075);
+  const layout = {
+    bar: { x: 0, y: 0, width: 260, height: 48 },
+    segments: [0, 1, 2].map((i) => ({
+      x: 4 + (260 * i) / 3,
+      y: 4,
+      width: 260 / 3 - 8,
+      height: 40,
+    })),
+  };
+  for (const hz of [60, 120]) {
+    const m = createLensMachine(layout, 1, { profile: "iosToolbar" });
+    m.press(1, { x: 130, y: 24 }, 0);
+    const step = (i) => m.advance(1 / hz, (1000 * i) / hz);
+    for (let i = 1; i < hz; i++) step(i);
+    const held = step(hz);
+    assert.ok(Math.abs(held.lens.width * 1.06 - 110) < 1);
+    assert.ok(Math.abs(held.lens.height * 1.06 - 60.5) < 1);
+    m.release(true, 1000);
+    for (let i = hz + 1; i < hz * 2; i++) step(i);
+    const rest = step(hz * 2);
+    assert.equal(rest.lift, 0);
+    assert.equal(rest.pill.height, 40);
+    assert.equal(rest.pillAlpha, 1);
+  }
+});
+
+test("iOS Auto follows sustained contrast in either OS theme without reacting to a flash", async () => {
+  const { initialAdapt, resolveMaterial, resolveTone, settle, stepAdapt } =
+    await loadMotion();
+  for (const appearance of ["light", "dark"]) {
+    const input = {
+      kind: "regular",
+      appearance,
+      flips: true,
+      toolbar: true,
+      automatic: true,
+    };
+    const look = { ...input, tint: null, width: 260, height: 48 };
+    assert.deepEqual(
+      resolveMaterial({ ...look, preset: "ios-auto" }),
+      resolveMaterial({ ...look, preset: "ios-" + appearance }),
+    );
+    const levels = (luma) => ({ luma, contrast: 0, detail: 0, bright: luma });
+    const pinned = { ...input, flips: false };
+    assert.equal(
+      resolveTone(pinned, levels(appearance === "light" ? 0 : 1), appearance),
+      appearance,
+    );
+    assert.equal(resolveTone(input, levels(0.45), appearance), appearance);
+    for (const hz of [60, 120]) {
+      let state = initialAdapt(appearance);
+      function hold(luma, seconds) {
+        state = settle(state, input, levels(luma)).state;
+        for (let n = 0; n < seconds * hz; n++)
+          state = stepAdapt(state, input, 1 / hz, false).state;
+      }
+      hold(0.17, 0.1);
+      assert.equal(state.tone, "dark");
+      hold(0.94, 0.25);
+      hold(0.2, 0.25);
+      assert.equal(state.tone, "dark");
+      assert.equal(state.mix, 1);
+      hold(0.6, 0.5);
+      assert.equal(state.tone, "light");
+      assert.ok(state.mix > 0 && state.mix < 1);
+      hold(0.45, 1);
+      assert.equal(state.mix, 0);
+      assert.equal(state.labels, 0);
+      hold(0.1, 1);
+      assert.equal(state.mix, 1);
+    }
+  }
+});
+
+test("regular iOS glass transmits progressively less detail across the tint slider", async () => {
+  const { resolveMaterial, trackStyle } = await loadMotion();
+  const options = { kind: "regular", width: 40, height: 40, tint: null };
+  for (const appearance of ["dark", "light"]) {
+    let previous = 1;
+    for (let step = 0; step <= 100; step++) {
+      const tintAmount = step / 100;
+      const { sharp } = resolveMaterial({
+        ...options, appearance, preset: "ios-" + appearance, tintAmount,
+      });
+      assert.ok(sharp >= 0 && sharp < previous);
+      assert.ok(previous === 1 || previous - sharp < 0.01);
+      previous = sharp;
+      const track = trackStyle(appearance === "light", true, tintAmount);
+      assert.ok(track["--lg-track-filter"].endsWith(`opacity(${1 - sharp})`));
+    }
+    assert.equal(previous, 0);
+    for (const tintAmount of [0, 0.5, 1]) {
+      const moerat = resolveMaterial({ ...options, appearance, preset: "moerat", tintAmount });
+      assert.equal(moerat.sharp, 0);
+    }
   }
 });

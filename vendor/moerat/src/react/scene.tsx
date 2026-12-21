@@ -1,7 +1,7 @@
 import { preloadGlass } from "../../../../react/motion";
 import { useInsertionEffect, useMemo, useRef, useState } from "react";
 import type { ComponentPropsWithRef } from "react";
-import type { TintAmount } from "../core/material";
+import type { GlassPreset, TintAmount } from "../core/material";
 import type { Appearance, MaterialKind } from "../protocol";
 import type { GlassScene as Scene } from "../scene/scene";
 import { injectStyles } from "../scene/styles";
@@ -17,6 +17,8 @@ export interface GlassSceneProps extends ComponentPropsWithRef<"div"> {
    * `captureRoot` wins when both are given.
    */
   captureClosest?: string;
+  /** Use ios-auto for background-driven light and dark glass. Omit for Moerat. */
+  preset?: GlassPreset;
   /** Default material for surfaces. Default: "regular". */
   material?: MaterialKind;
   /** Default: follows `prefers-color-scheme`. */
@@ -26,13 +28,15 @@ export interface GlassSceneProps extends ComponentPropsWithRef<"div"> {
    * or 0 (clear) to 1 (tinted). Default: "default" (0.5). The clear material doesn't take it.
    */
   tintAmount?: TintAmount;
+  /** Clear glass only. The default preserves the backdrop. "system" uses the iOS Clear tone curve. */
+  clearStyle?: "transparent" | "system";
   /** CSS color drawn where the page is transparent. Default: the first opaque background up the tree. */
   backdrop?: string;
   /** Count frames and timings for `useGlassTelemetry`. Default: false. */
   telemetry?: boolean;
   /**
    * Adapt glass to what is behind it (small regular glass flips light/dark, clear glass dims
-   * bright content, labels follow `data-lg-tone`). Default: true.
+   * bright content, labels follow `data-lg-tone`). Enabled by default for Moerat and ios-auto.
    */
   adaptive?: boolean;
   /** Highlights that follow the pointer (or device tilt) on every surface. Default: false. */
@@ -88,9 +92,11 @@ type SceneOptions = Parameters<Scene["configure"]>[0];
 /** Whether configuring a scene made with `a` to `b` would change nothing. */
 export function sameSceneOptions(a: SceneOptions, b: SceneOptions): boolean {
   return (
+    Object.is(a.preset, b.preset) &&
     Object.is(a.material, b.material) &&
     Object.is(a.appearance, b.appearance) &&
     Object.is(a.tintAmount, b.tintAmount) &&
+    Object.is(a.clearStyle, b.clearStyle) &&
     Object.is(a.backdrop, b.backdrop) &&
     Object.is(a.telemetry, b.telemetry) &&
     Object.is(a.adaptive, b.adaptive) &&
@@ -107,12 +113,14 @@ export function sameSceneOptions(a: SceneOptions, b: SceneOptions): boolean {
 export function GlassScene({
   captureRoot,
   captureClosest,
+  preset = "moerat",
   material = "regular",
-  appearance = "auto",
+  appearance = preset === "ios-dark" ? "dark" : preset === "ios-light" ? "light" : "auto",
   tintAmount = "default",
+  clearStyle = "transparent",
   backdrop,
   telemetry = false,
-  adaptive = true,
+  adaptive = preset === "moerat" || preset === "ios-auto",
   specular = false,
   children,
   ref,
@@ -121,7 +129,7 @@ export function GlassScene({
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const [loaded, setLoaded] = useState<{ scene: Scene; engine: Engine } | null>(null);
   const mergedRef = useMergedRef<HTMLDivElement>(setRoot, ref);
-  const options = { material, appearance, tintAmount, backdrop, telemetry, adaptive, specular };
+  const options = { preset, material, appearance, tintAmount, clearStyle, backdrop, telemetry, adaptive, specular };
   const latest = useRef(options);
   useIsomorphicLayoutEffect(() => {
     latest.current = options;
@@ -172,25 +180,25 @@ export function GlassScene({
     if (!scene) return;
     const made = fresh.current;
     fresh.current = null;
-    const next = { material, appearance, tintAmount, backdrop, telemetry, adaptive, specular };
+    const next = { preset, material, appearance, tintAmount, clearStyle, backdrop, telemetry, adaptive, specular };
     if (made?.scene === scene && sameSceneOptions(made.options, next)) return;
     scene.configure(next);
-  }, [scene, material, appearance, tintAmount, backdrop, telemetry, adaptive, specular]);
+  }, [scene, preset, material, appearance, tintAmount, clearStyle, backdrop, telemetry, adaptive, specular]);
 
   const fallbackAppearance: Appearance | null = scene
     ? null
     : appearance === "auto"
-      ? typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches
+      ? root && typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches
         ? "dark"
         : "light"
       : appearance;
   const context = useMemo<SceneContextValue>(
-    () => ({ scene, engine: loaded?.engine ?? null, fallback: fallbackAppearance, root }),
-    [scene, loaded, fallbackAppearance, root],
+    () => ({ scene, engine: loaded?.engine ?? null, fallback: fallbackAppearance, preset, material, appearance, adaptive, tintAmount, root }),
+    [scene, loaded, fallbackAppearance, preset, material, appearance, adaptive, tintAmount, root],
   );
 
   return (
-    <div {...props} ref={mergedRef} data-lg-scene="">
+    <div {...props} ref={mergedRef} data-lg-scene="" data-lg-preset={preset}>
       <SceneContext value={context}>{children}</SceneContext>
     </div>
   );

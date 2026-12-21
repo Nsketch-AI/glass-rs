@@ -1,4 +1,5 @@
 export { GlassScene, preloadGlassEngine } from "./scene";
+export type { GlassPreset } from "../core/material";
 export type { GlassSceneProps } from "./scene";
 export { GlassSurface } from "./surface";
 export type { GlassSurfaceProps, GlassSurfaceOwnProps } from "./surface";

@@ -7,6 +7,11 @@ import type { TelemetryReport } from "../scene/telemetry.js";
 import type * as EngineModule from "./engine.js";
 export type Engine = typeof EngineModule;
 export interface SceneContextValue {
+    readonly tintAmount?: import("../core/material.js").TintAmount;
+    readonly preset?: import("../core/material.js").GlassPreset;
+    readonly material?: import("../protocol.js").MaterialKind;
+    readonly appearance?: Appearance | "auto";
+    readonly adaptive?: boolean;
     /** Null until the engine has loaded. */
     readonly scene: GlassScene | null;
     /** The loaded engine, set together with `scene`. */

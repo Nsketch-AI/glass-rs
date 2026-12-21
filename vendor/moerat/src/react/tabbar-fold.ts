@@ -114,18 +114,11 @@ function releaseTabs(pieces: readonly Piece[]): void {
       if (node) node.style.transform = node.style.opacity = node.style.willChange = "";
 }
 
-/**
- * Touch screens only. A phone's picture of the glass trails the page by several frames, more
- * while its canvas changes size, so glass in a box that CSS resizes slides off its own labels.
- */
 const canFold = (scene: GlassScene | null): boolean =>
-  !!scene &&
-  !scene.error &&
-  !prefersReducedMotion() &&
-  (globalThis.matchMedia?.("(pointer: coarse)").matches ?? false);
+  !!scene && !scene.error && !prefersReducedMotion();
 
 /**
- * Folds a tab bar to its active tab and back on touch screens. The bar keeps its expanded box
+ * Folds a tab bar to its active tab and back. The bar keeps its expanded box
  * throughout, so the canvas never changes size mid-motion: the glass inside it is reshaped, and
  * the tabs are moved to match the frame that is on screen rather than the one being prepared.
  */

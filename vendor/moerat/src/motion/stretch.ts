@@ -26,8 +26,9 @@ export function pullToward(
   params: SpringParams,
   limit: number = stretch.limit,
   crossLimit = limit,
+  resistance: number = stretch.resistance,
 ): void {
-  const target = rubberBandPull(point, rect, limit, stretch.resistance, crossLimit);
+  const target = rubberBandPull(point, rect, limit, resistance, crossLimit);
   if (target.x !== pull.x.target || pull.x.active) springTo(pull.x, target.x, params);
   if (target.y !== pull.y.target || pull.y.active) springTo(pull.y, target.y, params);
 }

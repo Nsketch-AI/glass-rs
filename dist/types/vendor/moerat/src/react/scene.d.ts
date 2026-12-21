@@ -1,5 +1,5 @@
 import type { ComponentPropsWithRef } from "react";
-import type { TintAmount } from "../core/material.js";
+import type { GlassPreset, TintAmount } from "../core/material.js";
 import type { Appearance, MaterialKind } from "../protocol.js";
 import type { GlassScene as Scene } from "../scene/scene.js";
 export interface GlassSceneProps extends ComponentPropsWithRef<"div"> {
@@ -11,6 +11,8 @@ export interface GlassSceneProps extends ComponentPropsWithRef<"div"> {
      * `captureRoot` wins when both are given.
      */
     captureClosest?: string;
+    /** Use ios-auto for background-driven light and dark glass. Omit for Moerat. */
+    preset?: GlassPreset;
     /** Default material for surfaces. Default: "regular". */
     material?: MaterialKind;
     /** Default: follows `prefers-color-scheme`. */
@@ -20,13 +22,15 @@ export interface GlassSceneProps extends ComponentPropsWithRef<"div"> {
      * or 0 (clear) to 1 (tinted). Default: "default" (0.5). The clear material doesn't take it.
      */
     tintAmount?: TintAmount;
+    /** Clear glass only. The default preserves the backdrop. "system" uses the iOS Clear tone curve. */
+    clearStyle?: "transparent" | "system";
     /** CSS color drawn where the page is transparent. Default: the first opaque background up the tree. */
     backdrop?: string;
     /** Count frames and timings for `useGlassTelemetry`. Default: false. */
     telemetry?: boolean;
     /**
      * Adapt glass to what is behind it (small regular glass flips light/dark, clear glass dims
-     * bright content, labels follow `data-lg-tone`). Default: true.
+     * bright content, labels follow `data-lg-tone`). Enabled by default for Moerat and ios-auto.
      */
     adaptive?: boolean;
     /** Highlights that follow the pointer (or device tilt) on every surface. Default: false. */
@@ -48,5 +52,5 @@ export declare function sameSceneOptions(a: SceneOptions, b: SceneOptions): bool
  * loads when the first scene mounts; until then components render as plain DOM and
  * `useGlassScene()` returns null.
  */
-export declare function GlassScene({ captureRoot, captureClosest, material, appearance, tintAmount, backdrop, telemetry, adaptive, specular, children, ref, ...props }: GlassSceneProps): import("react").JSX.Element;
+export declare function GlassScene({ captureRoot, captureClosest, preset, material, appearance, tintAmount, clearStyle, backdrop, telemetry, adaptive, specular, children, ref, ...props }: GlassSceneProps): import("react").JSX.Element;
 export {};

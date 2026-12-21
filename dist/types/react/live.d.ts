@@ -2,6 +2,7 @@ import { type ComponentPropsWithRef } from "react";
 import type { GlassSegmentedProps as SegmentedProps } from "../vendor/moerat/src/react/index.js";
 export * from "../vendor/moerat/src/react/index.js";
 export { preloadGlass } from "./motion.js";
+export { GlassIconButton, type GlassIconButtonProps } from "./icon-button.js";
 export type GlassSegmentedProps = SegmentedProps & {
     /** Convenience form for v0.1 callers. Omit to use upstream children and tab semantics. */
     items?: readonly {

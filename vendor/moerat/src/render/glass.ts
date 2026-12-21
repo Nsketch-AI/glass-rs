@@ -13,7 +13,7 @@ import {
   type Target,
   uniforms,
 } from "./gl";
-import { type Box, fromRect, union, EMPTY } from "./rect";
+import { type Box } from "./rect";
 import fullscreenVertex from "./shaders/fullscreen.vert.glsl?raw";
 import glassFragment from "./shaders/glass.frag.glsl?raw";
 import tabDispersion from "./shaders/tab-dispersion.frag.glsl?raw";
@@ -152,27 +152,7 @@ function mergeRadius(a: Shape, b: Shape): number {
   return largest * t * t * (3 - 2 * t);
 }
 
-/**
- * Where a surface reads its backdrop, in its local CSS px: every shape with room for the
- * colour fringes and for a lens that shows a little more than it covers.
- */
-export function readBounds(set: ShapeSet): Box {
-  let box: Box = EMPTY;
-  for (const shape of set.shapes) {
-    const r = shape.rect;
-    const magnify = Math.max(shape.magnify, 0.05);
-    const overshoot = magnify < 1 ? (1 / magnify - 1) * Math.max(r.width, r.height) * 0.5 : 0;
-    // Conservative bounds for outward bend and dispersion on either shoulder.
-    const bend =
-      shape.role === "lens" ? (0.055 + 0.046) * Math.min(r.width, r.height) * shape.lift : 0;
-    const margin = 4 + overshoot + bend;
-    box = union(
-      box,
-      fromRect(r.x - margin, r.y - margin, r.width + 2 * margin, r.height + 2 * margin),
-    );
-  }
-  return box;
-}
+export { readBounds } from "./read-bounds";
 
 /**
  * Shader specialization by shape composition. Keeps each variant small so D3D11/FXC compiles
@@ -188,9 +168,10 @@ export const enum GlassVariant {
   Extended = 6,
   CompactBar = 7,
   TabDispersion = 8,
+  Picker = 9,
 }
 
-const VARIANT_COUNT = 9;
+const VARIANT_COUNT = 10;
 
 /**
  * The variants to link ahead of use, most wanted first, for a scene whose surfaces can show
@@ -224,6 +205,7 @@ const VARIANT_META: readonly {
   { name: "glass extended", macro: "GLASS_EXTENDED" },
   { name: "glass compact bar", macro: "GLASS_COMPACT_BAR" },
   { name: "tab dispersion", macro: "GLASS_TAB_DISPERSION", source: tabDispersion },
+  { name: "glass picker", macro: "GLASS_PICKER" },
 ];
 
 const VARIANT_SOURCES: readonly string[] = VARIANT_META.map(({ macro, source = glassFragment }) =>
@@ -232,6 +214,8 @@ const VARIANT_SOURCES: readonly string[] = VARIANT_META.map(({ macro, source = g
 
 /** Pick the smallest specialized shader variant that renders `set` identically to the full pass. */
 export function variantOf(set: ShapeSet): GlassVariant {
+  // Use the same pipeline on both sides of pointer-down, including the first drag.
+  if (set.shapes[0]?.nativeTrack) return GlassVariant.Picker;
   const count = set.shapes.length;
   const bodies = set.bodyEnd;
   const lenses = set.lensEnd - bodies;
@@ -568,6 +552,7 @@ export class GlassPass {
     const started = this.pending[variant];
     if (
       variant !== GlassVariant.TabDispersion &&
+      variant !== GlassVariant.Picker &&
       general &&
       this.parallel &&
       (!started || !linkDone(this.gl, started, this.completion))

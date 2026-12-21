@@ -15,7 +15,7 @@ export declare const createPull: () => Pull;
 export declare function pullToward(pull: Pull, point: {
     readonly x: number;
     readonly y: number;
-}, rect: Rect, params: SpringParams, limit?: number, crossLimit?: number): void;
+}, rect: Rect, params: SpringParams, limit?: number, crossLimit?: number, resistance?: number): void;
 export declare function pullRelease(pull: Pull, params: SpringParams): void;
 export declare function stepPull(pull: Pull, dt: number): void;
 export declare const pullMoving: (pull: Pull) => boolean;

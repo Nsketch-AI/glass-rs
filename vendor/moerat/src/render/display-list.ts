@@ -1,6 +1,6 @@
 import type { Atlas } from "./atlas";
 import type { Clip, DisplayListPatch, Item, Rgba, Scroller, SurfacePlace } from "../protocol";
-import { type Box, isEmpty } from "./rect";
+import { type Box, type Region, isEmpty } from "./rect";
 
 /** How many page changes are remembered by place; older ones count as touching everything. */
 const DAMAGE_LIMIT = 256;
@@ -113,6 +113,22 @@ export class DisplayList {
   private offsets = new Float32Array(0);
   /** Per owner: the shallowest scroller its items use, whose movement the surface itself shows. */
   private baseScroller = new Map<number, number>();
+  private readonly scrollingLabels = new Set<number>();
+
+  labelScrollVersion(owner: number, version: number): number {
+    return this.scrollingLabels.has(owner) ? version : 0;
+  }
+
+  sampleLive(atlas: Atlas, reads: Region, scale: number): number {
+    if (!atlas.hasLive) return 0;
+    let pixels = 0;
+    for (const item of this.items.values()) {
+      if (item.kind !== "bitmap" || item.opacity <= 0) continue;
+      const i = (this.scrollerIndex.get(item.scroller) ?? 0) * 4;
+      pixels += atlas.sample(item, this.offsets[i] ?? 0, this.offsets[i + 1] ?? 0, reads, scale);
+    }
+    return pixels;
+  }
 
   apply(patch: DisplayListPatch, atlas: Atlas): void {
     if (patch.reset) {
@@ -177,7 +193,7 @@ export class DisplayList {
     }
     for (const id of patch.releaseBitmaps) atlas.release(id);
     for (const upload of patch.bitmaps) {
-      atlas.put(upload.id, upload.image, upload.snapshot);
+      atlas.put(upload.id, upload.image, upload.snapshot, upload.live);
       const owners = this.bitmapOwners.get(upload.id);
       if (!owners) continue;
       for (const owner of owners) if (owner !== 0) this.bump(owner);
@@ -565,10 +581,29 @@ export class DisplayList {
       return depth;
     });
     const base = new Map<number, number>();
+    this.scrollingLabels.clear();
     for (const item of this.items.values()) {
       if (item.owner === 0) continue;
-      const at = index.get(item.scroller) ?? 0;
+      // A list inside a surface moves its labels relative to the glass. Its
+      // parent, not the list, carries the surface. This also works when every
+      // label belongs to the same inner scroller and the track has no items.
+      let id = item.scroller;
+      for (let depth = 0; id && depth < 64; depth++) {
+        const scroller = this.scrollers.get(id);
+        if (scroller?.owner !== item.owner) break;
+        id = scroller.parent;
+        this.scrollingLabels.add(item.owner);
+      }
+      const at = index.get(id) ?? 0;
       const current = base.get(item.owner);
+      // The vertex shader subtracts the owner's base displacement. Labels
+      // and their clips in a single scroller stay fixed in local coordinates.
+      if (current !== undefined && at !== current) this.scrollingLabels.add(item.owner);
+      let clip = this.clips.get(item.clip);
+      for (let n = 0; clip && n < 8; n++) {
+        if (clip.scroller !== item.scroller) this.scrollingLabels.add(item.owner);
+        clip = this.clips.get(clip.parent);
+      }
       if (
         current === undefined ||
         (this.scrollerDepth[at] ?? 0) < (this.scrollerDepth[current] ?? 0)

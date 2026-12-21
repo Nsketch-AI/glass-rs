@@ -8,11 +8,12 @@
  * after posting.
  */
 import type { Appearance, MaterialKind, PreparedMotion, Radii, Shape } from "../protocol.js";
-import type { TintAmount } from "../core/material.js";
+import type { GlassPreset, TintAmount } from "../core/material.js";
 import type { RadiusSpec } from "../core/geometry.js";
 import type { DragPad, DragPadHandlers } from "./ios/drag-pad.js";
 import type { Telemetry } from "./telemetry.js";
 export interface GlassSceneOptions {
+    readonly preset?: GlassPreset;
     /** The element whose content glass refracts. Default: `document.body`. */
     readonly root?: HTMLElement;
     /** Default material for surfaces. Default: "regular". */
@@ -25,6 +26,8 @@ export interface GlassSceneOptions {
      * glass (`material: "clear"`, meant for controls over media) doesn't change with it.
      */
     readonly tintAmount?: TintAmount;
+    /** Clear only. Preserve backdrop blacks or use the brighter SwiftUI clear material. */
+    readonly clearStyle?: "transparent" | "system";
     /**
      * CSS color drawn where the page is transparent (an app over a see-through window).
      * Default: the first opaque background from the root up, else white or black by appearance.
@@ -54,6 +57,8 @@ export interface SurfaceOptions {
     readonly smoothing?: number;
     /** Default: the scene's material. */
     readonly material?: MaterialKind;
+    /** Override the scene's regular glass tint for this surface. */
+    readonly tintAmount?: TintAmount;
     /** CSS color laid over the glass; alpha is its strength. */
     readonly tint?: string | null;
     /**
@@ -61,6 +66,8 @@ export interface SurfaceOptions {
      * a lens passing over them magnifies them. Default: false.
      */
     readonly labelsInGlass?: boolean;
+    /** The element supplies its own frosted fill. Draw the refracting rim above it. */
+    readonly compositeBackdrop?: boolean;
     /**
      * How far the canvas reaches outside the element on each side, px. Default: room for the
      * material's shadow, plus `overhang`, plus the ring of a `lensHeight` lens.
@@ -94,8 +101,8 @@ export interface SurfaceOptions {
     /** The shadow will lift (a menu's button): keep room for a floating shadow from the start. */
     readonly liftable?: boolean;
     /**
-     * On touch screens, keep the canvas as it is when the element gets smaller, for glass that
-     * grows back. Safari can show a resized canvas's picture in its old box for a frame.
+     * Keep the canvas in place when the element gets smaller, for glass that grows back.
+     * A browser can show a resized canvas's picture in its old box for a frame.
      */
     readonly steady?: boolean;
 }

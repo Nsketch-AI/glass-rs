@@ -1,0 +1,30 @@
+name: GlassReference
+options:
+  deploymentTarget:
+    iOS: "27.0"
+targets:
+  GlassReference:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - path: Media
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.nsketch.GlassReference
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Nsketch Glass
+        INFOPLIST_FILE: Info.plist
+        TARGETED_DEVICE_FAMILY: 1
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: 1
+schemes:
+  GlassReference:
+    build:
+      targets:
+        GlassReference: all

@@ -300,6 +300,7 @@ function draw(): void {
     count("worker.glass", timings.glass, timings.surfaces);
     count("worker.copy", timings.copy, timings.surfaces);
     // Counts only: placeholders redrawn in part, and kilopixels redrawn.
+    if (timings.livePixels) count("worker.livePixels", 0, timings.livePixels);
     if (timings.partial) count("worker.partial", 0, timings.partial);
     count("worker.kpx", 0, Math.round(timings.pixels / 1000));
     if (!telemetryTimer) telemetryTimer = setTimeout(report, TELEMETRY_EVERY_MS);

@@ -40,6 +40,8 @@ export interface Rect {
  * has moved since capture, and the worker shifts its items (and clips) by that much.
  */
 export interface Scroller {
+  /** Surface containing this scroller, or zero for the page. */
+  readonly owner?: number;
   readonly id: number;
   /** The scroller this one scrolls with (0 for the viewport). */
   readonly parent: number;
@@ -109,6 +111,8 @@ export type Item = BoxItem | BitmapItem;
 export interface BitmapUpload {
   readonly id: number;
   readonly image: FrameSource;
+  /** A live source can wait for the frame plan before uploading its pixels. */
+  readonly live?: boolean;
   /** Taken from a 2D canvas: some engines upload these with straight alpha. */
   readonly snapshot: boolean;
 }
@@ -223,6 +227,8 @@ export interface Shape {
   readonly tint: Rgba | null;
   /** Tint of labels seen through this bar's selection pill and moving lens. */
   readonly selectionColor?: Rgba;
+  /** The compositor supplies the track's flat, frosted center behind this body. */
+  readonly nativeTrack?: boolean;
   /** Resolve the lifted tab's spectral rim separately from its labels. */
   readonly tabLens?: boolean;
   /** Remap captured labels with a deforming button body. */
@@ -234,6 +240,8 @@ export interface Shape {
 /** A glass surface for one frame. */
 export interface SurfaceFrame {
   readonly id: number;
+  /** Optional output density. The video and scene backdrop stay at viewport DPR. */
+  readonly rasterDpr?: number;
   /** Stacking rank, ascending: a higher rank sees every lower surface in its backdrop. */
   readonly rank: number;
   /** Where the surface's border box is on screen now (after CSS transforms). */

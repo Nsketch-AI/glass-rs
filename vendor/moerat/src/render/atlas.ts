@@ -1,4 +1,7 @@
 import { type FrameSource, widthOf, heightOf } from "../frame-source";
+import { type Box, type Region, covers, joinExact } from "./rect";
+import { sampledTexels } from "./video-region";
+import type { BitmapItem } from "../protocol";
 import { type GL, compileProgram, setSampling } from "./gl";
 
 /**
@@ -74,6 +77,9 @@ interface Page {
 
 export class Atlas {
   private readonly entries = new Map<number, Entry>();
+  // A frame keeps its full coordinate space. Only the texels the glass
+  // reads are resident. Scrolling a paused video can expose new texels.
+  private readonly live = new Map<number, Box[]>();
   private pages: (Page | null)[] = [];
   private pageSize: number;
   private maxSize: number;
@@ -109,7 +115,10 @@ export class Atlas {
   }
 
   /** Add or replace a bitmap. A replacement of the same size is written in place (video frames). */
-  put(id: number, image: FrameSource, snapshot = false): void {
+  put(id: number, image: FrameSource, snapshot = false, live = false): void {
+    // Canvas snapshots can require a separate alpha conversion pass.
+    if (live && !snapshot) this.live.set(id, []);
+    else this.live.delete(id);
     const existing = this.entries.get(id);
     if (existing) {
       const place = existing.placement;
@@ -117,7 +126,7 @@ export class Atlas {
       existing.image = image;
       existing.snapshot = snapshot;
       if (place && place.width === widthOf(image) && place.height === heightOf(image)) {
-        this.upload(place, image, snapshot);
+        if (!this.live.has(id)) this.upload(place, image, snapshot);
         return;
       }
       if (place) this.free(place);
@@ -127,12 +136,54 @@ export class Atlas {
     this.entries.set(id, { image, snapshot, placement: this.place(id, image, snapshot) });
   }
 
+  get hasLive(): boolean {
+    return this.live.size > 0;
+  }
+
+  /** Upload after scroll, lens stretch and blur bounds are known, before painting. */
+  sample(item: BitmapItem, dx: number, dy: number, reads: Region, scale: number): number {
+    const id = item.bitmap;
+    let valid = this.live.get(id);
+    if (!valid) return 0;
+    const entry = this.entries.get(id);
+    const place = entry?.placement;
+    if (!entry || !place) return 0;
+    const page = this.pages[place.page];
+    if (!page) return 0;
+    const { width, height } = place;
+    // Items inside the glass itself use a local coordinate system.
+    const boxes: Region = item.owner === 0
+      ? sampledTexels(item, dx, dy, reads, scale, width, height)
+      : [[0, 0, width, height]];
+    const gl = this.gl;
+    let pixels = 0;
+    for (const box of boxes) {
+      if (covers(valid, box)) continue;
+      const [x, y, right, bottom] = box;
+      gl.bindTexture(gl.TEXTURE_2D, page.texture);
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+      try {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, place.x + x, place.y + y,
+          right - x, bottom - y, gl.RGBA, gl.UNSIGNED_BYTE, entry.image);
+      } finally {
+        gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+      }
+      pixels += (right - x) * (bottom - y);
+      valid = joinExact(valid.length < 12 ? valid : [], box);
+      this.live.set(id, valid);
+    }
+    return pixels;
+  }
+
   release(id: number): void {
     const entry = this.entries.get(id);
     if (!entry) return;
     entry.image.close();
     if (entry.placement) this.free(entry.placement);
     this.entries.delete(id);
+    this.live.delete(id);
     this.dropped.delete(id);
   }
 
@@ -173,6 +224,7 @@ export class Atlas {
     for (const entry of this.entries.values()) entry.image.close();
     this.pages = [];
     this.entries.clear();
+    this.live.clear();
     this.dropped.clear();
     this.dead = 0;
     this.generation += 1;
@@ -190,6 +242,7 @@ export class Atlas {
     for (const entry of this.entries.values()) entry.image.close();
     this.pages = [];
     this.entries.clear();
+    this.live.clear();
   }
 
   private place(id: number, image: FrameSource, snapshot: boolean): Placement | null {
@@ -206,7 +259,7 @@ export class Atlas {
       this.dropped.add(id);
       return null;
     }
-    this.upload(placed, image, snapshot);
+    if (!this.live.has(id)) this.upload(placed, image, snapshot);
     this.generation += 1;
     return placed;
   }
@@ -307,7 +360,8 @@ export class Atlas {
       }
       this.dropped.delete(id);
       entry.placement = placed;
-      this.upload(placed, entry.image, entry.snapshot);
+      if (this.live.has(id)) this.live.set(id, []);
+      else this.upload(placed, entry.image, entry.snapshot);
     }
     const skipped = skip === undefined ? undefined : this.entries.get(skip);
     if (skipped) skipped.placement = null;

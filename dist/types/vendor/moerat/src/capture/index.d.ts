@@ -76,6 +76,8 @@ export interface CaptureHost {
      * zero-size rect when the surface is hidden), or null to read it from the DOM.
      */
     surfaceRect?(element: Element): Rect | null;
+    /** Complete optical footprint, including the moving lens and blur kernel. */
+    sampleRect?(element: Element): Rect | null;
     /**
      * Running non-CSS animations from the host's shared `document.getAnimations()` scan, or null to
      * scan `root` directly (for shadow-root or standalone captures).

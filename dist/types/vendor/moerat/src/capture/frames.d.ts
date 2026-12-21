@@ -11,6 +11,7 @@ import type { ElementRecord } from "./types.js";
 export declare const VIEWPORT = 0;
 export declare const FIXED = 1;
 export interface ScrollerState {
+    owner: number;
     readonly id: number;
     readonly el: Element | null;
     parent: number;
@@ -59,7 +60,7 @@ export declare class Frames {
     }, scroller: number): Rect;
     scrollerFor(el: Element): ScrollerState | undefined;
     /** The scroller an element creates, made on first sight with the current position as base. */
-    ensureScroller(el: Element, parent: number, zoom: number, clip: number): ScrollerState;
+    ensureScroller(el: Element, parent: number, zoom: number, clip: number, owner?: number): ScrollerState;
     /** The clip an element creates; rect in the normalised coordinates of `scroller`. */
     ensureClip(el: Element, parent: number, scroller: number, rect: Rect, radii: Radii): number;
     clipRect(id: number): Rect | null;

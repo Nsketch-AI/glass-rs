@@ -220,8 +220,13 @@ export async function bitmapOf(
       premultiplyAlpha: "premultiply",
     });
     // A canvas or video can hold pixels from another origin: such a bitmap can't go to the worker.
-    if (source instanceof HTMLImageElement || pixelsReadable(bitmap)) return bitmap;
+    if (pixelsReadable(bitmap)) return bitmap;
     bitmap.close();
+    if (source instanceof HTMLImageElement) {
+      // Some WebKit decoders lose origin-clean status when creating the
+      // bitmap, even when the original image draws into a readable canvas.
+      throw new Error("Unreadable decoded bitmap");
+    }
     if (source instanceof HTMLCanvasElement) taintedCanvases.add(source);
     return null;
   } catch {

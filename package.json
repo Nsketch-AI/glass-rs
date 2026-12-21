@@ -36,7 +36,11 @@
     "test": "cargo test --locked && node --test tests/*.mjs",
     "demo": "vite example",
     "build:demo": "vite build example && node tools/standalone.mjs",
-    "test:browser": "npm run build:demo && playwright test"
+    "test:browser": "npm run build:demo && playwright test",
+    "build:reference": "node NativeReference/prepare.mjs && cd NativeReference && xcodegen generate",
+    "playground": "vite playground",
+    "build:playground": "tsc -p playground && vite build playground",
+    "test:playground": "npm run build:playground -- --mode test && playwright test -c playwright.playground.config.mjs"
   },
   "peerDependencies": {
     "react": ">=19",

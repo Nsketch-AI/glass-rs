@@ -3,7 +3,7 @@
  *
  * The same lift drives the pill, magnification and rim, so a second press can interrupt
  * the handoff in either direction. A floating bar also swells and follows an outward pull.
- * Both profiles grow by an inset based on height, independently of the width of the tab.
+ * All profiles grow by an inset based on height, independently of the width of the tab.
  *
  * The constants are in `constants.ts`. Segments can be of any width: the lens
  * position is its centre along the bar, and its rest size is interpolated between segments.
@@ -15,6 +15,9 @@ import { clamp, fromBox, resolveRadii, scaleRadii } from "../core/geometry";
 import { createSpring, springSet, springTo, stepSpring } from "../core/spring";
 import type { Spring, SpringParams } from "../core/spring";
 import {
+  iosLens,
+  iosDeform,
+  iosSquashAcross,
   lens as config,
   lensHover,
   segmentedDeform,
@@ -135,7 +138,15 @@ export interface LensMachine {
  * "tabBar": a floating tab bar (the bar swells, the lens trails the finger on a soft spring and
  * squashes with speed). "segmented": a segmented control (`segmentedLens`).
  */
-export type LensProfile = "tabBar" | "segmented";
+export type LensProfile = "tabBar" | "segmented" | "ios" | "iosToolbar";
+
+// The 48 pt toolbar lifts a 40 pt selection to 60.5 pt including
+// the 6% growth applied to the entire control by its host.
+const toolbarLens = { ...iosLens, outsetAlong: 0.31, outsetAcross: 0.215 };
+function iosProfile(profile?: LensProfile) {
+  if (profile === "iosToolbar") return toolbarLens;
+  return profile === "ios" ? iosLens : null;
+}
 
 export function createLensMachine(
   initial: LensLayout,
@@ -144,8 +155,9 @@ export function createLensMachine(
 ): LensMachine {
   let layout = initial;
   const reduced = () => options.reducedMotion?.() ?? false;
-  const quiet = options.profile === "segmented";
-  const springs = quiet ? segmentedLens : config;
+  const ios = iosProfile(options.profile);
+  const quiet = !!ios || options.profile === "segmented";
+  const springs = ios ?? (quiet ? segmentedLens : config);
   const { minLiftMs, magnify, outsetAlong, outsetAcross } = springs;
   const travel = (target: number, spring: SpringParams) => {
     if (reduced()) springSet(state.x, target);
@@ -223,6 +235,9 @@ export function createLensMachine(
     liftHoldUntil: null,
   };
 
+  // The native selector collapses before its diffuse fill reaches full
+  // opacity. Keep the two springs independent so a second touch can interrupt.
+  const fill = ios ? createSpring(1) : null;
   const touching = () => state.touch.phase === "pressed" || state.touch.phase === "dragging";
 
   const releaseLift = () => {
@@ -273,7 +288,19 @@ export function createLensMachine(
       x: finger.originX + finger.drag,
       y: finger.pointerY ?? layout.bar.y + layout.bar.height / 2,
     };
-    if (quiet) {
+    if (ios && state.touch.phase === "dragging") {
+      // Pull starts when the selector reaches an end slot. Use travel from
+      // the pressed slot, so grabbing its outer edge cannot shift it on press.
+      pullToward(
+        state.bar.pull,
+        { x: centre(state.touch.index) + finger.drag, y: point.y },
+        { ...layout.bar, x: first(), width: last() - first() },
+        springs.follow,
+        iosLens.pullLimit,
+        0,
+        iosLens.resistance,
+      );
+    } else if (quiet) {
       // The segmented track stays anchored. Only its lens yields beyond an end.
       pullToward(state.bar.pull, point, layout.bar, springs.follow, stretch.segmentLimit, 0);
     } else {
@@ -362,6 +389,7 @@ export function createLensMachine(
       if (reduced()) return;
       springSet(state.hover.alpha, 0);
       liftPress(state.lift, springs.lift);
+      if (fill) springTo(fill, 0, iosLens.fillFade);
       if (quiet) return;
       lightPress(state.bar.light);
       springTo(state.bar.grow, 1, config.growRise);
@@ -394,7 +422,7 @@ export function createLensMachine(
         lightRelease(state.bar.light);
         if (state.bar.grow.target !== 0) springTo(state.bar.grow, 0, config.growFall);
       }
-      if (!reduced()) pullRelease(state.bar.pull, config.recoil);
+      if (!reduced()) pullRelease(state.bar.pull, ios ? iosLens.recoil : config.recoil);
       if (commit && pressed !== null && dragging)
         settle(nearest(centre(pressed) + state.finger.drag), springs.snap);
       else if (commit && pressed !== null && !layout.disabled?.[pressed])
@@ -436,6 +464,17 @@ export function createLensMachine(
         if (state.liftHoldUntil !== null && now >= state.liftHoldUntil) releaseLift();
         stepLift(state.lift, dt, springs.lift);
       }
+      if (fill) {
+        if (reduced()) {
+          springSet(fill, 1);
+        } else {
+          // A brief tap can still be rising after the touch has ended.
+          if (fill.target === 0 && (state.lift.phase === "falling" || state.lift.phase === "resting")) {
+            springTo(fill, 1, iosLens.fillReturn);
+          }
+          stepSpring(fill, dt);
+        }
+      }
       // Resolve the travel and deformation together at up to 1/120 s per step.
       // A missed frame must not turn a braking impulse into a large shape jump.
       for (let left = Math.min(dt, 0.1); left > 0; left -= 1 / tunedHz) {
@@ -443,7 +482,7 @@ export function createLensMachine(
         if (quiet) {
           stepSpring(state.x, h);
           const speed = state.lift.value.value > 0 ? state.x.velocity : 0;
-          stepDeform(state.deform, speed, segmentedDeform, h);
+          stepDeform(state.deform, speed, ios ? iosDeform : segmentedDeform, h);
         } else stepTab(h, now - left * 1000);
       }
       const lift = clamp(state.lift.value.value, 0, 1);
@@ -452,7 +491,7 @@ export function createLensMachine(
       stepHover(dt);
 
       const stretchAlong = state.deform.stretch * lift;
-      const squeeze = quiet ? segmentedSquashAcross : tabSquashAcross;
+      const squeeze = ios ? iosSquashAcross : quiet ? segmentedSquashAcross : tabSquashAcross;
       const x = state.x.value;
       const face = faceAt(x);
       const width = face.width + 2 * outsetAlong * face.height * lift;
@@ -460,7 +499,11 @@ export function createLensMachine(
       // Crossfade early in the lift. The outgoing pill shares the lens centre and
       // its expanding contour, so there is no second, smaller outline inside it.
       const lensAlpha = clamp((lift - (quiet ? 0 : 0.1)) / 0.32, 0, 1);
-      const pillAlpha = clamp(1 - lift / 0.55, 0, 1);
+      // Restore the diffuse selection once. Any secondary fade here
+      // makes the pill pulse after its refracting outline is already gone.
+      const pillAlpha = fill
+        ? clamp(fill.value, 0, 1)
+        : clamp(1 - lift / 0.55, 0, 1);
 
       stepSpring(state.bar.grow, dt);
       const growX = 1 + (config.pressWidth - 1) * state.bar.grow.value;
@@ -487,11 +530,15 @@ export function createLensMachine(
       const limit = Math.min(maxOffset, face.width * 0.1, face.height * 0.16);
       const offset = clamp(state.landing.value, -limit, limit) * (1 - lift);
       const squash = Math.abs(offset);
+      // Beyond an end slot the native lens compresses slightly and grows
+      // taller. Preserve its center, including through the recoil.
+      const compression = ios ? Math.abs(edge) * iosLens.endCompression : 0;
       const selection = fromBox({
-        x: shown.x + (x - barCx + offset) * sx + edge / 2,
+        x: shown.x + (x - barCx + offset) * sx + edge * (ios ? 0.83 : 0.5),
         y: shown.y + (face.y - barCy) * sy,
-        width: (width * (1 + stretchAlong) - squash * compress) * (sx / growX) + Math.abs(edge),
-        height: (height * (1 - squeeze * stretchAlong) + squash) * (sy / growY),
+        width: (width * (1 + stretchAlong) - squash * compress) * (sx / growX) +
+          (ios ? -compression : Math.abs(edge)),
+        height: (height * (1 - squeeze * stretchAlong) + squash + compression) * (sy / growY),
       });
       const hoverX = state.hover.x.value;
       const hoverFace = faceAt(hoverX);
@@ -504,6 +551,7 @@ export function createLensMachine(
       };
 
       const moving =
+        !!fill?.active ||
         pullMoving(state.bar.pull) ||
         state.bar.grow.active ||
         liftMoving(state.lift) ||
@@ -544,6 +592,8 @@ export function lensShapes(
     segment: RadiusSpec | null;
     restBar: Rect;
     selectionColor?: Rgba;
+    pillTint?: Rgba;
+    nativeTrack?: boolean;
     tabBar?: boolean;
   },
 ): Shape[] {
@@ -561,6 +611,7 @@ export function lensShapes(
   const shapes: Shape[] = [
     shape("body", frame.bar, barRadii, {
       light: frame.barLight,
+      nativeTrack: radius.nativeTrack,
       selectionColor: radius.selectionColor,
     }),
   ];
@@ -578,6 +629,7 @@ export function lensShapes(
     shapes.push(
       shape("pill", frame.pill, pillRadii(frame.bar, frame.pill, barRadii, radius.segment), {
         alpha: frame.pillAlpha,
+        tint: radius.pillTint,
       }),
     );
   if (frame.lensAlpha > 0.001)
@@ -616,9 +668,10 @@ export function lensRoom(
   const pill = Math.max(0, ...layout.segments.map((s) => s.height));
   const bar = layout.bar;
   const floating = profile === "tabBar";
-  const { outsetAcross, outsetAlong } = floating ? config : segmentedLens;
-  const deformation = floating ? tabDrag : segmentedDeform;
-  const squashAcross = floating ? tabSquashAcross : segmentedSquashAcross;
+  const ios = iosProfile(profile);
+  const { outsetAcross, outsetAlong } = ios ?? (floating ? config : segmentedLens);
+  const deformation = ios ? iosDeform : floating ? tabDrag : segmentedDeform;
+  const squashAcross = ios ? iosSquashAcross : floating ? tabSquashAcross : segmentedSquashAcross;
   const lens = pill * (1 + 2 * outsetAcross);
   const tallest = lens * (1 - squashAcross * deformation.narrowest);
   let past = 0;
@@ -631,7 +684,7 @@ export function lensRoom(
   if (floating) {
     past += (bar.width * (config.pressWidth - 1)) / 2 + stretch.limit * (stretch.drift + 0.5);
     past = Math.max(past, (tallest - bar.height) / 2 + stretch.crossLimit);
-  } else past += stretch.segmentLimit;
+  } else past += ios ? iosLens.pullLimit : stretch.segmentLimit;
   return {
     lensHeight: Math.ceil(lens),
     overhang: Math.ceil(Math.max(0, (tallest - bar.height) / 2, past) + 3),

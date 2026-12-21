@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/liquid-glass", "destination": "/index.html" },
+    { "source": "/liquid-glass/:component", "destination": "/index.html" }
+  ]
+}

@@ -85,6 +85,8 @@ export interface CaptureHost {
    * zero-size rect when the surface is hidden), or null to read it from the DOM.
    */
   surfaceRect?(element: Element): Rect | null;
+  /** Complete optical footprint, including the moving lens and blur kernel. */
+  sampleRect?(element: Element): Rect | null;
   /**
    * Running non-CSS animations from the host's shared `document.getAnimations()` scan, or null to
    * scan `root` directly (for shadow-root or standalone captures).
@@ -632,7 +634,7 @@ export function createCapture(
       let rect: Rect;
       if (measured) {
         if (measured.width <= 0 || measured.height <= 0) continue;
-        rect = expand(measured, GLASS_MARGIN, GLASS_MARGIN);
+        rect = host.sampleRect?.(surface) ?? expand(measured, GLASS_MARGIN, GLASS_MARGIN);
       } else {
         const r = surface.getBoundingClientRect();
         if (r.width <= 0 || r.height <= 0) continue;
@@ -927,6 +929,9 @@ export function createCapture(
     const moved = [...stickies];
     stickies.clear();
     if (entries.length || reculls.length || moved.length) run(entries, reculls, moved);
+    // Coalesce video callbacks to the frame we can actually send. On a
+    // scroll, include a newly exposed video even if it is currently paused.
+    sources.sample(underGlass);
     if (later || dirty.size) schedule();
     send();
     if (animated) host.requestFrame();

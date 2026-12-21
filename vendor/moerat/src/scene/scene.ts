@@ -36,16 +36,18 @@ import {
   tintTone,
 } from "../core/adapt";
 import { materialReach, resolveMaterial } from "../core/material";
-import type { TintAmount } from "../core/material";
+import type { GlassPreset, TintAmount } from "../core/material";
 import type { RadiusSpec } from "../core/geometry";
 import { capsuleRadii, fromDomRect, resolveRadii } from "../core/geometry";
 import type { RenderClient } from "../render/client";
 import { createActivity } from "./activity";
 import { createBoost } from "./ios/boost";
 import { hasGestureEvents, isAppleTouchDevice } from "./ios/detect";
+import { frostReach, frostSigma, readBounds } from "../render/read-bounds";
 import { createDragPad } from "./ios/drag-pad";
 import type { DragPad, DragPadHandlers } from "./ios/drag-pad";
 import { initialLensRoom, lensCanvasRoom } from "./lens-room";
+import { fitSegmentDensity, segmentDensity } from "./segment-density";
 import { createPacer } from "./pacer";
 import { rankSurfaces, transformOnlyChange } from "./stacking";
 import { freshClass, injectStyles } from "./styles";
@@ -67,6 +69,7 @@ import { RESTING_ANGLE, approachAngle, lightAngle, subscribeLight } from "./ligh
 import type { Telemetry } from "./telemetry";
 
 export interface GlassSceneOptions {
+  readonly preset?: GlassPreset;
   /** The element whose content glass refracts. Default: `document.body`. */
   readonly root?: HTMLElement;
   /** Default material for surfaces. Default: "regular". */
@@ -79,6 +82,8 @@ export interface GlassSceneOptions {
    * glass (`material: "clear"`, meant for controls over media) doesn't change with it.
    */
   readonly tintAmount?: TintAmount;
+  /** Clear only. Preserve backdrop blacks or use the brighter SwiftUI clear material. */
+  readonly clearStyle?: "transparent" | "system";
   /**
    * CSS color drawn where the page is transparent (an app over a see-through window).
    * Default: the first opaque background from the root up, else white or black by appearance.
@@ -109,6 +114,8 @@ export interface SurfaceOptions {
   readonly smoothing?: number;
   /** Default: the scene's material. */
   readonly material?: MaterialKind;
+  /** Override the scene's regular glass tint for this surface. */
+  readonly tintAmount?: TintAmount;
   /** CSS color laid over the glass; alpha is its strength. */
   readonly tint?: string | null;
   /**
@@ -116,6 +123,8 @@ export interface SurfaceOptions {
    * a lens passing over them magnifies them. Default: false.
    */
   readonly labelsInGlass?: boolean;
+  /** The element supplies its own frosted fill. Draw the refracting rim above it. */
+  readonly compositeBackdrop?: boolean;
   /**
    * How far the canvas reaches outside the element on each side, px. Default: room for the
    * material's shadow, plus `overhang`, plus the ring of a `lensHeight` lens.
@@ -149,8 +158,8 @@ export interface SurfaceOptions {
   /** The shadow will lift (a menu's button): keep room for a floating shadow from the start. */
   readonly liftable?: boolean;
   /**
-   * On touch screens, keep the canvas as it is when the element gets smaller, for glass that
-   * grows back. Safari can show a resized canvas's picture in its old box for a frame.
+   * Keep the canvas in place when the element gets smaller, for glass that grows back.
+   * A browser can show a resized canvas's picture in its old box for a frame.
    */
   readonly steady?: boolean;
 }
@@ -260,9 +269,11 @@ interface SurfaceRecord {
     radius: RadiusSpec | null;
     smoothing: number;
     material: MaterialKind | null;
+    tintAmount: TintAmount | undefined;
     /** As given: a CSS color, maybe with `var()`s, resolved on the element every frame. */
     tint: string | null;
     labelsInGlass: boolean;
+    compositeBackdrop: boolean;
     bleed: number | null;
     overhang: number;
     lensHeight: number;
@@ -512,7 +523,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   const touchQuery = safeMatchMedia("(pointer: coarse)");
   let appearanceOption = options.appearance ?? "auto";
   let material: MaterialKind = options.material ?? "regular";
-  let tintAmount: TintAmount | undefined = options.tintAmount;
+  let preset = options.preset;
+  let sceneTintAmount = options.tintAmount;
+  let clearStyle = options.clearStyle;
   let backdropOption = options.backdrop;
   let adaptiveOption = options.adaptive ?? true;
   let specularOption = options.specular ?? false;
@@ -532,7 +545,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     record.options.appearance === null &&
     record.options.tint === null &&
     record.options.body &&
-    isSmall(record.size.width, record.size.height, record.options.floating);
+    (preset === "ios-auto" || isSmall(record.size.width, record.size.height, record.options.floating));
   /** Frame counter for dynamic tint caching (re-resolved at most once per frame per surface). */
   let tintFrame = 0;
   const resolvedTintOf = (
@@ -567,6 +580,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     kind: record.options.material ?? material,
     appearance: lookOf(record),
     flips: flipsOf(record),
+    automatic: preset === "ios-auto",
+    toolbar: record.element.dataset.lgTrack === "toolbar",
     tintTone: resolvedTintOf(record).tone,
   });
 
@@ -646,6 +661,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     for (const record of surfaces.values()) {
       const { body, floating } = record.options;
       if (!record.visible || !body || floating || !adaptsOf(record) || parentOf(record)) continue;
+      // A pinned or tinted neighbor must not set the tone for automatic glass.
+      if (preset === "ios-auto" && (record.options.appearance || record.options.tint)) continue;
       if (record.screen.width <= 0 || record.screen.height <= 0) continue;
       candidates.push(record);
     }
@@ -730,6 +747,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   /** The viewport as of the last frame, for the cheap off-screen test in `measure`. */
   let lastViewportWidth = window.innerWidth;
   let lastViewportHeight = window.innerHeight;
+  let lastSegmentDpr = segmentDensity(window.devicePixelRatio || 1, window.visualViewport?.scale ?? 1);
   let touching = false;
   let lastScrollAt = -Infinity;
   let lastScrollPollAt = -Infinity;
@@ -789,6 +807,21 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       if (!record) return null;
       if (!record.visible) return HIDDEN_RECT;
       return record.measured ? record.screen : null;
+    },
+    sampleRect(element) {
+      const record = element instanceof HTMLElement ? surfaces.get(element) : undefined;
+      if (!record?.measured || !record.visible) return null;
+      const { screen, size } = record;
+      const sx = size.width > 0 ? screen.width / size.width : 1;
+      const sy = size.height > 0 ? screen.height / size.height : 1;
+      const [l, t, r, b] = readBounds({ shapes: shapesOf(record) });
+      const margin = frostReach(frostSigma(materialOf(record).frost)) + 1;
+      return {
+        x: screen.x + l * sx - margin,
+        y: screen.y + t * sy - margin,
+        width: (r - l) * sx + 2 * margin,
+        height: (b - t) * sy + 2 * margin,
+      };
     },
     scriptedAnimations: () => (root.getRootNode() === doc ? activity.scriptedAnimations() : null),
     onScrolled() {
@@ -1060,11 +1093,23 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       presentedFrame >= record.labelsFrom
     ) {
       record.labelsShown = true;
-      record.element.setAttribute("data-lg-labels", "");
-      if (record.element.hasAttribute("data-lg-ink")) {
-        record.element.removeAttribute("data-lg-ink");
-        capture?.invalidate(record.element);
-      }
+      const { element, labelsFrom } = record;
+      const handoff = () => {
+        // A second fold or unmount may have superseded this presentation.
+        if (destroyed || error || surfaces.get(element) !== record ||
+            record.labelsFrom !== labelsFrom || !record.options.labelsInGlass) return;
+        element.setAttribute("data-lg-labels", "");
+        if (element.hasAttribute("data-lg-ink")) {
+          element.removeAttribute("data-lg-ink");
+          capture?.invalidate(element);
+        }
+      };
+      // On expand the offscreen canvas keeps its original size, so the
+      // geometry poll can't detect when its label pixels reach the screen.
+      // Leave the aligned DOM icons through one complete compositor paint.
+      if (record.options.steady && element.hasAttribute("data-lg-ink"))
+        requestAnimationFrame(() => requestAnimationFrame(handoff));
+      else handoff();
     }
     return true;
   }
@@ -1249,7 +1294,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     record.visible = true;
     const sizeChanged = width !== record.size.width || height !== record.size.height;
     if (sizeChanged) {
-      if (record.options.steady && touchQuery.matches && record.placed) {
+      if (record.options.steady && record.placed) {
         const [top, right, bottom, left] = record.room ?? record.placedBleed;
         record.room = [
           top,
@@ -1271,10 +1316,11 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       record.styleDirty = false;
       record.host = clipsContent(style) && style.position !== "sticky" ? "sibling" : "child";
       record.style = record.host === "sibling" ? style : null;
-      if (!touchQuery.matches) record.offset = { left: element.offsetLeft, top: element.offsetTop };
+      if (!touchQuery.matches && !record.options.steady)
+        record.offset = { left: element.offsetLeft, top: element.offsetTop };
     }
     // Every time, so a change of size is compared with where the surface last was.
-    if (touchQuery.matches) {
+    if (touchQuery.matches || record.options.steady) {
       if (sizeChanged) holdPicture(record, (write) => writes.push(write));
       record.offset = { left: element.offsetLeft, top: element.offsetTop };
     }
@@ -1307,7 +1353,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
    */
   const holdPicture = (record: SurfaceRecord, write: (change: () => void) => void) => {
     const { canvas, element, offset } = record;
-    if (!touchQuery.matches || record.host !== "child" || !record.placed) return;
+    if ((!touchQuery.matches && !record.options.steady) || record.host !== "child" || !record.placed) return;
     const dx = element.offsetLeft - offset.left;
     const dy = element.offsetTop - offset.top;
     if (!dx && !dy) return;
@@ -1330,6 +1376,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
 
   const materialOf = (record: SurfaceRecord): Material => {
     const kind = record.options.material ?? material;
+    const tintAmount = record.options.tintAmount ?? sceneTintAmount;
     const look = lookOf(record);
     const width = Math.round(record.size.width);
     const height = Math.round(record.size.height);
@@ -1388,11 +1435,13 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     const levelsKey = levels
       ? `${levels.luma.toFixed(3)},${levels.contrast.toFixed(3)},${levels.bright.toFixed(3)},${levels.detail.toFixed(3)}`
       : "";
-    const key = `${kind}|${String(tintAmount)}|${look}|${width}|${height}|${tint?.join(",") ?? ""}|${floating}|${exiting}|${flipping ? mix.toFixed(3) : ""}|${levelsKey}|${tone}|${adapts ? labels.toFixed(3) : ""}|${shadowLift.toFixed(3)}`;
+    const key = `${preset}|${kind}|${clearStyle}|${String(tintAmount)}|${look}|${width}|${height}|${tint?.join(",") ?? ""}|${floating}|${exiting}|${flipping ? mix.toFixed(3) : ""}|${levelsKey}|${tone}|${adapts ? labels.toFixed(3) : ""}|${shadowLift.toFixed(3)}`;
     if (!record.material || key !== record.materialKey) {
       const resolve = (appearance: Appearance) =>
         resolveMaterial({
           kind,
+          preset,
+          clearStyle,
           appearance,
           width,
           height,
@@ -1403,7 +1452,10 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         });
       // A small regular surface shows the glass its backdrop calls for, cross-fading on a flip.
       const base = flipping ? mixMaterials(resolve("light"), resolve("dark"), mix) : resolve(look);
-      const adapted = adaptMaterial(base, levels, tone, adapts ? labels : undefined);
+      const adapted = adaptMaterial(
+        base, levels, tone, adapts ? labels : undefined,
+        record.element.dataset.lgTrack === "toolbar" && !!record.options.body && (look === "light" || preset === "ios-auto"),
+      );
       record.material = exiting ? { ...adapted, shadow: null } : adapted;
       record.materialKey = key;
       // The bleed is sized for the deepest shadow the surface can adapt to, so it doesn't change
@@ -1415,6 +1467,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       const roomy = record.lifted
         ? resolveMaterial({
             kind,
+            preset,
+            clearStyle,
             appearance: look,
             width,
             height,
@@ -1443,6 +1497,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         ? [
             {
               role: "body",
+              // The same rim pass as a resting iOS track. Extra shapes and
+              // magnified labels still require the full material pass.
+              nativeTrack: record.options.compositeBackdrop && !record.options.labelsInGlass && !extra.length,
               rect: { x: 0, y: 0, width: record.size.width, height: record.size.height },
               radii: record.radii,
               smoothing,
@@ -1669,6 +1726,16 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     for (const record of surfaces.values()) if (record.visible) adapt(record);
 
     restartCaptureIfBackdropChanged();
+    const device = window.devicePixelRatio || 1;
+    const segmentDpr = segmentDensity(device, window.visualViewport?.scale ?? 1);
+    if (segmentDpr !== lastSegmentDpr) {
+      lastSegmentDpr = segmentDpr;
+      // Refresh the original glyph runs too. Resizing the canvas alone just
+      // enlarges the cached low-resolution texture. Leave live media alone.
+      for (const record of surfaces.values())
+        if (record.options.labelsInGlass && record.element.hasAttribute("data-lg-segmented"))
+          capture.invalidate(record.element);
+    }
     // Nothing is written between the read pass and the flush: the capture may take the rects
     // measured above rather than read them again.
     rectsLive = true;
@@ -1702,7 +1769,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     const viewport = {
       width: window.innerWidth,
       height: window.innerHeight,
-      dpr: window.devicePixelRatio || 1,
+      dpr: device,
     };
     // A page laid out anew has no use for the canvases it kept.
     if (viewport.width !== lastViewportWidth)
@@ -1842,6 +1909,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         host,
         record.offset,
       );
+      if (segmentDpr !== device && element.hasAttribute("data-lg-segmented"))
+        update.rasterDpr = fitSegmentDensity(segmentDpr, device, geometry.width, geometry.height);
       const mirrored = record.style ? siblingStyles(record.style, record.size, record.bleed) : null;
       const last = record.placed;
       const sized =
@@ -1867,7 +1936,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           // A canvas already showing a frame keeps its box until the frame for the new box is
           // presented; a new or re-shown one takes it at once.
           if (placed && sized) {
-            const dpr = window.devicePixelRatio || 1;
+            const dpr = update.rasterDpr ?? device;
             const pending = (record.pendingGeometry ??= { boxes: [], polls: 0 });
             if (pending.boxes.length >= 12) pending.boxes.shift();
             pending.boxes.push({
@@ -2006,7 +2075,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         }
         if ("smoothing" in next) o.smoothing = smoothingOf(next.smoothing);
         if ("material" in next) o.material = next.material ?? null;
+        if ("tintAmount" in next) o.tintAmount = next.tintAmount;
         if ("tint" in next) o.tint = next.tint ?? null;
+        if ("compositeBackdrop" in next) o.compositeBackdrop = next.compositeBackdrop ?? false;
         if ("bleed" in next) o.bleed = next.bleed ?? null;
         if ("overhang" in next) o.overhang = next.overhang ?? 0;
         if ("lensHeight" in next) {
@@ -2039,9 +2110,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           record.labelsShown = false;
           record.labelsFrom = 0;
           element.removeAttribute("data-lg-labels");
-          // The native labels keep their selection color until the glass shows its own: on a
-          // phone that is long enough to see them without it.
-          element.toggleAttribute("data-lg-ink", o.labelsInGlass && touchQuery.matches);
+          // Keep the selection color through the handoff to the worker's first label frame.
+          element.toggleAttribute("data-lg-ink", o.labelsInGlass && (touchQuery.matches || o.steady));
           capture?.invalidate(element);
         }
         record.material = null;
@@ -2086,8 +2156,10 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         radius: surfaceOptions.radius ?? null,
         smoothing: smoothingOf(surfaceOptions.smoothing),
         material: surfaceOptions.material ?? null,
+        tintAmount: surfaceOptions.tintAmount,
         tint: surfaceOptions.tint ?? null,
         labelsInGlass: surfaceOptions.labelsInGlass ?? false,
+        compositeBackdrop: surfaceOptions.compositeBackdrop ?? false,
         bleed: surfaceOptions.bleed ?? null,
         overhang: surfaceOptions.overhang ?? 0,
         lensHeight: surfaceOptions.lensHeight ?? 0,
@@ -2257,7 +2329,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     },
     configure(next) {
       if (next.material !== undefined) material = next.material;
-      if ("tintAmount" in next) tintAmount = next.tintAmount;
+      if ("preset" in next) preset = next.preset;
+      if ("tintAmount" in next) sceneTintAmount = next.tintAmount;
+      if ("clearStyle" in next) clearStyle = next.clearStyle;
       if (next.appearance !== undefined) appearanceOption = next.appearance;
       if (next.telemetry !== undefined) telemetry.setEnabled(next.telemetry);
       if (next.adaptive !== undefined) adaptiveOption = next.adaptive;

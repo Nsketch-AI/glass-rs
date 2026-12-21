@@ -42,6 +42,9 @@ export const tripwireClass = "lg-tripwire";
 export const freshClass = "lg-fresh";
 
 const css = `
+/* Keep a page-wide :focus-visible rule from drawing a second, square
+   outline inside a capsule that already supplies its own focus ring. */
+[data-lg-field=composer]>input:focus-visible,[data-lg-field=search]:has(>[data-lg-search-ring])>input:focus-visible{outline:none}
 [data-lg-canvas]{position:absolute;display:block;z-index:-1;pointer-events:none;margin:0;padding:0;border:0;max-width:none;max-height:none;background:none}
 [data-lg-surface]{isolation:isolate}
 .${boostClass}{position:fixed;top:0;left:0;width:1px;height:1px;pointer-events:none}
@@ -62,6 +65,19 @@ const css = `
 [data-lg-labels] svg,[data-lg-labels] svg *{fill:transparent!important;stroke:transparent!important}
 [data-lg-labels] :is(img,picture,video){opacity:0!important}
 :where([data-lg-button]){-webkit-appearance:none;appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--lg-button-gap,4px);box-sizing:border-box;min-height:var(--lg-button-height,28px);padding:0 var(--lg-button-padding,10px);margin:0;border:0;border-radius:var(--lg-button-radius,999px);background:none;color:inherit;font:inherit;line-height:1.2;white-space:nowrap;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+[data-lg-icon-button]{
+  position:relative;flex:none;width:var(--lg-icon-size);height:var(--lg-icon-size);
+  min-height:0;border-radius:50%;padding:0
+}
+[data-lg-icon-button=live]{
+  color:white;background:var(--lg-icon-fill);box-shadow:none;
+  -webkit-backdrop-filter:var(--lg-icon-filter);backdrop-filter:var(--lg-icon-filter)
+}
+/* The canvas includes shadow bleed. Size the mask from the button so only
+   a hairline of the reflection shows at the top and bottom. */
+[data-lg-icon-button=live]>[data-lg-canvas]{
+  mask-image:radial-gradient(ellipse calc(var(--lg-icon-size) * .5) calc(var(--lg-icon-size) * .48),rgb(0 0 0 / .08) 98%,#000 100%)
+}
 :where([data-lg-button-face]){display:inline-flex;align-items:inherit;justify-content:inherit;gap:inherit;min-width:0}
 /* Keep the DOM thumb visible while there is no lens to replace it. */
 :where(:not([data-lg-entered])>[data-lg-thumb-face]){opacity:1!important}
@@ -120,12 +136,64 @@ const css = `
 :where([data-lg-button]):focus-visible{outline:var(--lg-focus-ring,2px solid Highlight);outline-offset:2px}
 :where([data-lg-segmented]){--_lg-selection:var(--lg-segment-selected-color,#0091ff);display:inline-flex;align-items:stretch;box-sizing:border-box;padding:var(--lg-segmented-padding,3px);border-radius:var(--lg-segmented-radius,999px);-webkit-tap-highlight-color:transparent;touch-action:pan-y}
 :where([data-lg-segment]){display:inline-flex;align-items:center;justify-content:center;gap:var(--lg-segment-gap,6px);flex:1 1 0;min-width:0;min-height:var(--lg-segment-height,26px);box-sizing:border-box;padding:0 var(--lg-segment-padding,10px);margin:0;border:0;border-radius:999px;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;outline-offset:-3px}
+[data-lg-segmented][data-lg-ios]{
+  --lg-segment-selected-color:#fff;--lg-segment-height:28px;--lg-segmented-padding:2px;
+  --lg-segment-padding:10px;font:500 13px/1.2 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  color:white;letter-spacing:-.08px;column-gap:4px
+}
+[data-lg-segmented][data-lg-ios=light]{color:black;--lg-segment-selected-color:#000}
+[data-lg-segmented][data-lg-track=toolbar]{
+  --lg-segment-height:40px;--lg-segmented-padding:4px;--lg-segment-padding:4px;
+  font-size:15px;font-weight:450;column-gap:8px;letter-spacing:-.3px;
+  box-shadow:0 5px 12px rgb(0 0 0 / .045),inset 0 3px 9px rgb(0 0 0 / .035)
+}
+[data-lg-segmented][data-lg-track=toolbar][data-lg-ios=light]{
+  box-shadow:0 4px 10px rgb(0 0 0 / .022),inset 0 3px 11px rgb(0 0 0 / .016)
+}
+[data-lg-ios] [data-lg-segment]{padding-block:1px 0}
+/* Browser-rendered labels keep identical metrics through selection and release.
+   Changing spacing or weight also changes intrinsic-width tracks mid-gesture. */
+[data-lg-ios]:not([data-lg-native-labels]) [data-lg-segment][data-selected]{font-weight:550;letter-spacing:.04px}
+[data-lg-track=toolbar][data-lg-ios] [data-lg-segment]{padding-block:0}
+[data-lg-track=toolbar][data-lg-ios] [data-lg-segment][data-selected]{font-weight:inherit;letter-spacing:inherit}
+/* Let the browser composite moving media in the flat center. The canvas
+   carries the refracted rim, lifted lens, pill, and shadows above it. */
+[data-lg-segmented][data-lg-backdrop]{
+  background:linear-gradient(var(--lg-track-tint),var(--lg-track-tint)),var(--lg-track-fill);
+  -webkit-backdrop-filter:var(--lg-track-filter);
+  backdrop-filter:var(--lg-track-filter)
+}
+[data-lg-strip] [data-lg-segment]:focus-visible{outline-offset:-3px}
+[data-lg-segmented][data-lg-scrollable]{max-width:100%;min-width:0;touch-action:pan-x pan-y}
+[data-lg-strip]{display:flex;width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;border-radius:inherit}
+[data-lg-strip]::-webkit-scrollbar{display:none}
+[data-lg-strip]>[data-lg-segment]{flex:1 0 auto;white-space:nowrap}
+[data-lg-ios=dark][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(235 235 245 / .30)}
+[data-lg-ios=light][data-lg-fallback] [data-lg-segment][data-selected]{background:white}
+/* Selection ink and the pressed fill are independent of the track material.
+   Use the same variable in the label texture, native DOM and fallback. */
+[data-lg-segmented][data-lg-selection=neutral]{--_lg-selection:#fff}
+[data-lg-segmented][data-lg-selection=neutral]:is([data-lg-tone=light],[data-lg-appearance=light]:not([data-lg-tone])){--_lg-selection:#000}
+[data-lg-segmented][data-lg-selection=blue]{--_lg-selection:#0091ff}
+[data-lg-segmented][data-lg-selection=blue]:is([data-lg-tone=light],[data-lg-appearance=light]:not([data-lg-tone])){--_lg-selection:#0066d3}
+[data-lg-track=toolbar][data-lg-ios][data-lg-selection=neutral]{--_lg-selection:var(--lg-segment-selected-color)}
+[data-lg-track=toolbar][data-lg-ios=dark][data-lg-selection=blue]{--_lg-selection:#0091ff}
+[data-lg-track=toolbar][data-lg-ios=light][data-lg-selection=blue]{--_lg-selection:#0066d3}
+[data-lg-selection=neutral][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(235 235 245 / .30)}
+[data-lg-selection=neutral][data-lg-fallback][data-lg-appearance=light] [data-lg-segment][data-selected]{background:white}
+[data-lg-selection=blue][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .34)}
+[data-lg-selection=blue][data-lg-fallback][data-lg-appearance=light] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .075)}
+[data-lg-segmented][data-lg-fallback][data-lg-recessed][data-lg-ios] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .34)}
+[data-lg-segmented][data-lg-fallback][data-lg-recessed][data-lg-ios=light] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .075)}
 :where([data-lg-segment]):disabled{cursor:default;opacity:var(--lg-disabled-opacity,.45)}
 :where([data-lg-segmented]):active [data-lg-segment]:focus,[data-lg-segment]:focus:not(:focus-visible){outline:none}
 @media(hover:hover) and (pointer:fine){
   :where([data-lg-fallback] [data-lg-segment]){transition:background-color 160ms ease-out}
   :where([data-lg-fallback] [data-lg-segment]:hover:not(:disabled,[data-selected])){background-color:rgb(0 0 0 / .05)}
   :where([data-lg-fallback][data-lg-appearance=dark] [data-lg-segment]:hover:not(:disabled,[data-selected])){background-color:rgb(255 255 255 / .08)}
+}
+:where([data-lg-preset^="ios-"]) [data-lg-switch]{
+  --lg-switch-width:64px;--lg-switch-height:28px;--lg-switch-thumb-width:37px
 }
 :where([data-lg-switch]){
   appearance:none;position:relative;display:inline-block;flex:none;box-sizing:border-box;
@@ -238,15 +306,12 @@ const css = `
  :where([data-lg-dot])::after{transition:transform 180ms ease-out,opacity 150ms ease-out}
  :where([data-lg-pages]:active){transform:scale(1.06)}
  :where([data-lg-pages]){transition:transform 200ms ease-out}
- :where([data-lg-tabbar][data-minimizable]){transition:width 320ms cubic-bezier(.2,.82,.22,1)}
+ /* Only the CSS fallback resizes. The renderer folds the glass and its labels together. */
+ :where([data-lg-tabbar][data-lg-fallback][data-minimizable]){transition:width 320ms cubic-bezier(.2,.82,.22,1)}
  @keyframes lg-tab-reveal{0%,10%{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
- :where([data-lg-tabbar][data-expanding] :is([data-lg-tab-label],[data-lg-tab]:not([data-selected])>[data-lg-tab-icon])){animation:lg-tab-reveal 160ms ease-out}
- :where([data-lg-tabbar][data-minimizable] [data-selected]>[data-lg-tab-icon]){transition:transform 180ms cubic-bezier(.2,.82,.22,1)}
- :where([data-lg-tabbar][data-minimized] [data-lg-tab-label]){transition:opacity 90ms ease-out}
- /* On touch screens the glass itself folds (see tabbar-fold.ts). */
- @media(pointer:coarse){
-  :where([data-lg-tabbar]:not([data-lg-fallback])),:where([data-lg-tabbar]:not([data-lg-fallback]) :is([data-lg-tab-icon],[data-lg-tab-label])){transition:none}
- }
+ :where([data-lg-tabbar][data-lg-fallback][data-expanding] :is([data-lg-tab-label],[data-lg-tab]:not([data-selected])>[data-lg-tab-icon])){animation:lg-tab-reveal 160ms ease-out}
+ :where([data-lg-tabbar][data-lg-fallback][data-minimizable] [data-selected]>[data-lg-tab-icon]){transition:transform 180ms cubic-bezier(.2,.82,.22,1)}
+ :where([data-lg-tabbar][data-lg-fallback][data-minimized] [data-lg-tab-label]){transition:opacity 90ms ease-out}
 }
 :where([data-lg-tabbar][data-minimized] [data-lg-tab-label]){opacity:0}
 :where([data-lg-tabbar][data-minimized] [data-lg-tab-icon]){transform:translateY(calc((12px + var(--lg-tab-gap,1px))/2))}
@@ -470,18 +535,29 @@ const css = `
 /* After control resets so background:none on buttons cannot erase the fallback. */
 :where([data-lg-fallback],[data-lg-group]:not([data-lg-entered]) [data-lg-button]){
   background-color:var(--lg-fallback-light,rgb(250 250 252 / .82));
-  box-shadow:inset 0 0 0 1px rgb(255 255 255 / .4),0 1px 5px rgb(0 0 0 / .14);
+  --_lg-fallback-rim:inset 0 0 0 1px rgb(255 255 255 / .4);
+  box-shadow:var(--_lg-fallback-rim),0 1px 5px rgb(0 0 0 / .14);
   -webkit-backdrop-filter:blur(8px) saturate(1.3);backdrop-filter:blur(8px) saturate(1.3)
 }
 :where([data-lg-fallback][inert]:is([data-lg-menu-popup],[data-lg-popover],[data-lg-dialog-popup])){
-  box-shadow:inset 0 0 0 1px rgb(255 255 255 / .4)
+  box-shadow:var(--_lg-fallback-rim)
 }
 :where([data-lg-fallback]:is([data-lg-tone=dark],[data-lg-appearance=dark]:not([data-lg-tone])),[data-lg-group][data-lg-appearance=dark]:not([data-lg-entered]) [data-lg-button]){
+  /* The dark renderer catches light along the lips. A solid white inset
+     flashes around the whole surface before the first frame arrives. */
+  --_lg-fallback-rim:inset 0 .5px 1px rgb(255 255 255 / .14),inset 0 -.5px 1px rgb(255 255 255 / .06);
   background-color:var(--lg-fallback-dark,rgb(44 44 46 / .82))
 }
+/* Automatic glass owns the ink even if the first reading agrees with
+   the OS appearance and the app page uses the opposite text color. */
+:where([data-lg-preset=ios-auto]) [data-lg-surface][data-lg-tone=light]:not([data-lg-labels]){color:var(--lg-label-light,#000)!important}
+:where([data-lg-preset=ios-auto]) [data-lg-surface][data-lg-tone=dark]:not([data-lg-labels]){color:var(--lg-label-dark,#fff)!important}
 [data-lg-surface][data-lg-appearance=dark][data-lg-tone=light]:not([data-lg-labels]){color:var(--lg-label-light,#000)!important}
 [data-lg-surface][data-lg-appearance=light][data-lg-tone=dark]:not([data-lg-labels]){color:var(--lg-label-dark,#fff)!important}
 [data-lg-surface][data-lg-fading]:not([data-lg-labels],[data-lg-lifted]){transition:color ${TONE_FADE_S}s cubic-bezier(.45,0,.55,1)!important}
+[data-lg-preset=ios-auto] [data-lg-surface][data-lg-backdrop][data-lg-fading]{
+  transition:background-color ${TONE_FADE_S}s ease,color ${TONE_FADE_S}s ease!important
+}
 }
 `;
 

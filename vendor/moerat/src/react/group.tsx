@@ -1,5 +1,6 @@
-import { useCallback, useContext, useMemo, useRef } from "react";
+import { useCallback, useContext, useInsertionEffect, useMemo, useRef } from "react";
 import type { ComponentPropsWithRef } from "react";
+import type { TintAmount } from "../core/material";
 import type { Appearance, MaterialKind, Radii, Shape } from "../protocol";
 import type { GlassSurfaceHandle, SurfaceOptions } from "../scene/scene";
 import type { GroupJoin } from "./hooks";
@@ -15,6 +16,8 @@ import {
 
 export interface GlassGroupProps extends ComponentPropsWithRef<"div"> {
   material?: MaterialKind;
+  /** Regular glass tint, from 0 (clear) to 1 (tinted). Inherits the scene setting. */
+  tintAmount?: TintAmount;
   tint?: string | null;
   appearance?: Appearance;
   /** The glass floats above content (a tab bar over a scrolling page). */
@@ -72,6 +75,7 @@ let nextMember = 0;
  */
 export function GlassGroup({
   material,
+  tintAmount,
   tint,
   appearance,
   floating,
@@ -105,7 +109,7 @@ export function GlassGroup({
    * component (a menu) takes the look its parts were given.
    */
   const look = () => {
-    const first = <K extends "material" | "tint" | "appearance" | "specular">(key: K) => {
+    const first = <K extends "material" | "tintAmount" | "tint" | "appearance" | "specular">(key: K) => {
       for (const member of members.current.values())
         if (member.options[key] !== undefined && member.options[key] !== null)
           return member.options[key];
@@ -113,6 +117,7 @@ export function GlassGroup({
     };
     return {
       material: material ?? first("material"),
+      tintAmount: tintAmount ?? first("tintAmount"),
       tint: tint ?? first("tint") ?? null,
       appearance: appearance ?? first("appearance"),
       specular: first("specular"),
@@ -256,6 +261,12 @@ export function GlassGroup({
     wake();
   }, [compose, wake]);
 
+  // Members keep their registration across prop changes. Their layout effects
+  // must use the current group overrides when they update a shared surface.
+  const currentLook = useRef(look);
+  useInsertionEffect(() => {
+    currentLook.current = look;
+  });
   const join = useMemo<GroupJoin>(
     () => ({
       join(memberElement, options) {
@@ -295,11 +306,12 @@ export function GlassGroup({
           update(next) {
             member.options = { ...member.options, ...next };
             member.radii = null;
-            group.current.surface?.update({ ...reach(), ...look() });
+            group.current.surface?.update({ ...reach(), ...currentLook.current() });
             push();
           },
           remove() {
             members.current.delete(member.id);
+            if (members.current.size) group.current.surface?.update(currentLook.current());
             push();
           },
         };

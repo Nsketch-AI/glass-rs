@@ -1,3 +1,6 @@
+import { iosFace, iosDetail } from "./ios";
+import { tintAmountOf, type TintAmount } from "./tint";
+export { tintAmountOf, type TintAmount } from "./tint";
 import type { Appearance, BoxShadow, Material, MaterialKind, Rgba } from "../protocol";
 
 /**
@@ -18,7 +21,10 @@ import type { Appearance, BoxShadow, Material, MaterialKind, Rgba } from "../pro
  *
  * Clear glass is the same glass without frost and without tone: sharp, refracting, lit.
  */
+export type GlassPreset = "ios-dark" | "ios-light" | "ios-auto" | "moerat";
+
 export interface MaterialOptions {
+  readonly preset?: GlassPreset;
   readonly kind: MaterialKind;
   readonly appearance: Appearance;
   /** Border box size, CSS px. */
@@ -32,6 +38,7 @@ export interface MaterialOptions {
   readonly floating?: boolean;
   /** How tinted regular glass is (see `TintAmount`). Default: "default", 0.5. */
   readonly tintAmount?: TintAmount;
+  readonly clearStyle?: "transparent" | "system";
   /**
    * 0..1: how far the shadow has moved from resting glass's towards floating glass's, as a
    * button's does while it opens into a menu panel.
@@ -39,23 +46,8 @@ export interface MaterialOptions {
   readonly shadowLift?: number;
 }
 
-/**
- * How tinted regular glass is: from 0, "clear" (more of what is behind shows through, sharper), to 1, "tinted" (frostier, a
- * milkier face in light, a darker one in dark). "default" is 0.5. Only regular glass takes it: the clear material is a different glass, for
- * controls over media.
- */
-export type TintAmount = number | "clear" | "default" | "tinted";
-
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
-/** A `TintAmount` as a number in 0..1. */
-export function tintAmountOf(amount: TintAmount | undefined): number {
-  if (amount === "clear") return 0;
-  if (amount === "tinted") return 1;
-  if (amount === undefined || amount === "default" || !Number.isFinite(amount)) return 0.5;
-  return clamp01(amount);
-}
 
 /** Frost (Gaussian sigma, CSS px) of clear glass on floating panels, which carry text. */
 export const CLEAR_PANEL_FROST = 3;
@@ -67,15 +59,6 @@ export function panelAmount(size: number): number {
 
 /** The rim, shared by both materials and both appearances. */
 const RIM = { bezel: 15, pull: 1 / 3, falloff: 2.5, dispersion: 0.22 } as const;
-
-/**
- * Regular glass lets none of the sharp backdrop through: mixing it in at the rim read as clear
- * glass around a frosted middle. The material keeps the switch for experiments.
- */
-const SHARP = {
-  light: { sharp: 0, rimSharp: 0 },
-  dark: { sharp: 0, rimSharp: 0 },
-} as const;
 
 /** The lighting, per appearance. */
 const LIGHTING = {
@@ -102,7 +85,11 @@ export function resolveMaterial(options: MaterialOptions): Material {
       ? mixShadow(restingShadow(panel), floatingShadow(dark), lifted)
       : restingShadow(panel);
 
+  const ios = options.preset?.startsWith("ios-");
   if (kind === "clear") {
+    // SwiftUI's Clear raises black by 32/255 on the reference simulator,
+    // even at zero system tint. Transparent keeps the backdrop's black point.
+    const system = ios && options.clearStyle === "system";
     return {
       kind,
       appearance,
@@ -110,9 +97,9 @@ export function resolveMaterial(options: MaterialOptions): Material {
       ...RIM,
       sharp: 0,
       rimSharp: 0,
-      lift: 0,
-      gain: 1,
-      curve: 0,
+      lift: system ? 32 / 255 : 0,
+      gain: system ? 1.035 : 1,
+      curve: system ? 0.16 : 0,
       saturation: 1,
       ...lighting,
       tint,
@@ -124,8 +111,8 @@ export function resolveMaterial(options: MaterialOptions): Material {
   // The amount moves the face around the default (its middle): towards less frost and a fainter
   // face at the clear end, more frost and a stronger face at the tinted end.
   const amount = tintAmountOf(options.tintAmount);
-  const face = FACE[appearance];
-  const t = amount - 0.5;
+  const face = ios ? iosFace(dark, amount, shorter) : FACE[appearance];
+  const t = ios ? 0 : amount - 0.5;
   const range = 1 - (dark ? 0.3 : 0.5) * t;
   return {
     kind,
@@ -134,14 +121,16 @@ export function resolveMaterial(options: MaterialOptions): Material {
     ...RIM,
     // The bend without color fringes: those are clear glass's.
     dispersion: 0,
-    ...SHARP[appearance],
+    sharp: ios ? iosDetail(amount) : 0,
+    rimSharp: 0,
     lift: dark ? face.lift : clamp01(face.lift * (1 + 0.5 * t)),
     // Scale the whole curve so that increasing tint can't invert the highlights.
     gain: face.gain * range,
     curve: face.curve * range,
     saturation: face.saturation * (1 - 0.4 * t),
     ...lighting,
-    shine: dark ? 0.275 : 0.198,
+    shine: ios ? 0.17 : dark ? 0.275 : 0.198,
+    sheen: ios ? 0.048 : lighting.sheen,
     hairline: dark ? 0.46 : 0.38,
     tint,
     dim: 0,

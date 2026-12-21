@@ -20,6 +20,9 @@ interface Binding {
   /** Bitmap size the capture wants, from the element's size on screen. */
   size: { width: number; height: number } | null;
   busy: boolean;
+  active: boolean;
+  dirty: boolean;
+  grab(): void;
   stop(): void;
 }
 
@@ -43,6 +46,14 @@ export class Sources {
     return binding.resource;
   }
 
+  sample(underGlass: (element: Element) => boolean): void {
+    for (const binding of this.bindings.values()) {
+      if (binding.element instanceof HTMLCanvasElement) continue;
+      binding.active = binding.size !== null && underGlass(binding.element);
+      if (binding.active && binding.dirty) binding.grab();
+    }
+  }
+
   add(element: HTMLCanvasElement | HTMLVideoElement): () => void {
     const existing = this.bindings.get(element);
     if (existing) return () => this.remove(element, existing);
@@ -54,6 +65,9 @@ export class Sources {
       resource,
       size: null,
       busy: false,
+      active: false,
+      dirty: true,
+      grab: () => grab(),
       stop: () => {
         stopped = true;
         for (const cleanup of cleanups) cleanup();
@@ -77,9 +91,17 @@ export class Sources {
       )
         return;
       const size = binding.size ?? natural;
-      binding.busy = true;
+      binding.dirty = false;
       const frame = video ? decodedFrame(video, size) : null;
-      const capture = frame ? Promise.resolve(frame) : bitmapOf(element, size.width, size.height);
+      if (frame) {
+        const changed = resource.state !== "ready" || resource.width !== widthOf(frame) ||
+          resource.height !== heightOf(frame);
+        this.store.replace(resource, frame);
+        if (changed) this.invalidate(element);
+        return;
+      }
+      binding.busy = true;
+      const capture = bitmapOf(element, size.width, size.height);
       capture.then(
         (image) => {
           binding.busy = false;
@@ -103,12 +125,16 @@ export class Sources {
     };
 
     if (element instanceof HTMLVideoElement) {
+      const refresh = () => {
+        binding.dirty = true;
+        if (binding.active) this.onFrame();
+      };
       if (typeof element.requestVideoFrameCallback === "function") {
         let handle = 0;
         const loop = () => {
           if (stopped) return;
           handle = element.requestVideoFrameCallback(loop);
-          grab();
+          refresh();
         };
         handle = element.requestVideoFrameCallback(loop);
         cleanups.push(() => element.cancelVideoFrameCallback(handle));
@@ -117,7 +143,7 @@ export class Sources {
         const loop = () => {
           frame = 0;
           if (stopped || element.paused || element.ended) return;
-          grab();
+          refresh();
           frame = requestAnimationFrame(loop);
         };
         const start = () => {
@@ -131,7 +157,7 @@ export class Sources {
         start();
       }
       // Paused videos still change frame when seeked or loaded.
-      const once = () => grab();
+      const once = () => { refresh(); this.invalidate(element); };
       element.addEventListener("seeked", once);
       element.addEventListener("loadeddata", once);
       cleanups.push(() => {
@@ -161,7 +187,7 @@ export class Sources {
       });
       frame = requestAnimationFrame(loop);
     }
-    grab();
+    if (element instanceof HTMLCanvasElement) grab();
     this.invalidate(element);
     return () => this.remove(element, binding);
   }

@@ -9,6 +9,7 @@ import type { GlassSegmentedProps as SegmentedProps } from "../vendor/moerat/src
 import { useMergedRef } from "../vendor/moerat/src/react/hooks";
 export * from "../vendor/moerat/src/react/index";
 export { preloadGlass } from "./motion";
+export { GlassIconButton, type GlassIconButtonProps } from "./icon-button";
 
 export type GlassSegmentedProps = SegmentedProps & {
   /** Convenience form for v0.1 callers. Omit to use upstream children and tab semantics. */
