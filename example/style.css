@@ -1,0 +1,174 @@
+:root {
+  font:
+    16px "Avenir Next",
+    Verdana,
+    sans-serif;
+  color: #29251f;
+}
+main {
+  max-width: 990px;
+  margin: auto;
+  padding: 0 5vw 36px;
+}
+header,
+article,
+summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+header {
+  padding: 26px 0;
+  font-size: 14px;
+}
+header span {
+  margin-right: auto;
+  color: #69675d;
+  font-size: 13px;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+.scene {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 20px;
+  height: clamp(490px, 64svh, 680px);
+  display: grid;
+  place-items: center;
+  background: #293750;
+}
+.horizon,
+video {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+  z-index: -1;
+}
+.caption {
+  position: absolute;
+  left: 5%;
+  top: 6%;
+  color: white;
+  font:
+    12px "SF Mono",
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+.tools,
+.sample,
+.sample label {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 14px;
+}
+.tools {
+  position: absolute;
+  bottom: 6%;
+  inset-inline: 0;
+  justify-content: center;
+}
+.sample {
+  padding: 14px 19px;
+  gap: 24px;
+}
+.sample label {
+  gap: 10px;
+}
+.sample input[type="range"] {
+  width: 88px;
+}
+article {
+  margin: 30px 0;
+  align-items: baseline;
+}
+h1 {
+  font:
+    normal clamp(35px, 5vw, 58px)/1.1 "Iowan Old Style",
+    Georgia,
+    serif;
+  letter-spacing: -0.05em;
+  margin: 0;
+}
+p {
+  max-width: 490px;
+  line-height: 1.6;
+  color: #57534e;
+  font-size: 15px;
+}
+code {
+  font: 12px monospace;
+  white-space: nowrap;
+}
+summary {
+  cursor: pointer;
+  border-top: 1px solid #ccc9c2;
+  padding: 16px 0;
+}
+summary:after {
+  content: "+";
+}
+details[open] summary:after {
+  content: "−";
+}
+pre {
+  font: 13px/1.65 monospace;
+  overflow-x: auto;
+  padding: 20px;
+  border-radius: 14px;
+  color: #e8f6ef;
+  background: #252723;
+}
+@media (max-width: 700px) {
+  main {
+    padding-inline: 14px;
+  }
+  header {
+    padding: 18px 3px;
+    gap: 12px;
+  }
+  .tools {
+    flex-direction: column;
+    gap: 12px;
+    bottom: 5%;
+  }
+  .sample {
+    gap: 12px;
+    padding: 9px 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 94%;
+  }
+  .sample label {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .sample input[type="range"] {
+    width: 57px;
+  }
+  .scene {
+    height: 60svh;
+    min-height: 445px;
+  }
+  .ng-bar {
+    margin-top: -60px;
+  }
+  .tools button {
+    font-size: 13px;
+  }
+  .caption {
+    top: 5%;
+  }
+  article {
+    flex-direction: column-reverse;
+    gap: 8px;
+    margin: 20px 4px;
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "name": "@nsketch-ai/glass",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Rust-powered glass controls for React over live video",
+  "license": "MIT",
+  "repository": "github:Nsketch-AI/glass-rs",
+  "files": [
+    "dist",
+    "src",
+    "Cargo.toml",
+    "react",
+    "tools",
+    "tsconfig.json",
+    "Cargo.lock"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./style.css": "./react/style.css"
+  },
+  "scripts": {
+    "build": "cargo build --locked --target wasm32-unknown-unknown --release && tsc && node tools/embed.mjs",
+    "test": "cargo test --locked && node --test tests/*.mjs",
+    "demo": "vite example",
+    "build:demo": "vite build example && node tools/standalone.mjs",
+    "test:browser": "npm run build:demo && playwright test"
+  },
+  "peerDependencies": {
+    "react": ">=19",
+    "react-dom": ">=19"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "react": "19.2.5",
+    "react-dom": "19.2.5",
+    "typescript": "5.8.3",
+    "vite": "8.0.16"
+  }
+}

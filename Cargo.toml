@@ -1,0 +1,16 @@
+[package]
+name = "nsketch-glass"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Motion and optical profiles for composited glass controls"
+repository = "https://github.com/Nsketch-AI/glass-rs"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true
