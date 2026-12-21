@@ -1,8 +1,8 @@
-# nSketch Glass
+# Nsketch Glass
 
 React 19 glass controls with live video refraction. This SDK uses [Moerat Liquid Glass at ffc394c](https://github.com/unzoid/liquid-glass/tree/ffc394cc439af27c62523b3c47a83714b87488f1) for the visuals, controls and gesture handling. Rust compiled to WebAssembly evaluates the springs and drag stretch. A WebGL2 worker draws the glass using Moerat's original shaders.
 
-[Download the interactive playground](https://github.com/Nsketch-AI/glass-rs/releases/download/v0.2.0/glass.html) · [React component reference](vendor/moerat/README.md) · [Performance](#performance)
+[Download the interactive playground](https://github.com/Nsketch-AI/glass-rs/releases/download/v0.2.1/glass.html) · [React component reference](vendor/moerat/README.md) · [Performance](#performance)
 
 Open the downloaded HTML in a browser and choose **Try a video**. Drag the selector across the moving image. Your video stays on the device.
 
@@ -11,7 +11,7 @@ Open the downloaded HTML in a browser and choose **Try a video**. Drag the selec
 The tag includes JavaScript, TypeScript declarations, an inline worker and embedded WASM. Use React and React DOM 19.
 
 ```sh
-npm install github:Nsketch-AI/glass-rs#v0.2.0
+npm install github:Nsketch-AI/glass-rs#v0.2.1
 ```
 
 ```tsx
@@ -60,11 +60,11 @@ Safari 26.5 on an iPhone 17 Pro **simulator** running on an M4 Pro, 402 × 714 C
 | Renderer | Playing clips | Page callbacks/s | Worker draws/s | Page p95 | Worker p95 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Moerat ffc394c | 1 | 48.75 | 77.81 | 34 ms | 15 ms |
-| nSketch 0.2 | 1 | 60.00 | 120.00 | 17 ms | 11 ms |
+| Nsketch 0.2 | 1 | 60.00 | 120.00 | 17 ms | 11 ms |
 | Moerat ffc394c | 4 | 21.23 | 14.52 | 117 ms | 214 ms |
-| nSketch 0.2 | 4 | 60.00 | 117.50 | 17 ms | 12 ms |
+| Nsketch 0.2 | 4 | 60.00 | 117.50 | 17 ms | 12 ms |
 
-The three short nSketch trials with four clips ranged from 105.47 to 119.38 worker draws/s. One trial had an 86 ms page gap. Safari reported zero dropped video frames across the six short nSketch trials.
+The three short Nsketch trials with four clips ranged from 105.47 to 119.38 worker draws/s. One trial had an 86 ms page gap. Safari reported zero dropped video frames across the six short Nsketch trials.
 
 Across three additional 30-second runs with four videos, the SDK delivered a median 116.2 worker draws/s (range 116.2–119.3) and 60 page callbacks/s. Safari reported 4 dropped video frames across the four streams over those 90 seconds.
 
@@ -89,4 +89,4 @@ The demo imports the built SDK. Rebuild after changing the source. The offline f
 
 ## Credits
 
-[Moerat Liquid Glass](https://github.com/unzoid/liquid-glass) by Glass HQ and unzoid provides the renderer, React controls, styles, shaders and motion equations. Its [MIT license](vendor/moerat/LICENSE) is included. The original lightweight controls also drew inspiration from [Glisse](https://github.com/0kzh/glisse). nSketch Glass is [MIT licensed](LICENSE).
+[Moerat Liquid Glass](https://github.com/unzoid/liquid-glass) by Glass HQ and unzoid provides the renderer, React controls, styles, shaders and motion equations. Its [MIT license](vendor/moerat/LICENSE) is included. The original lightweight controls also drew inspiration from [Glisse](https://github.com/0kzh/glisse). Nsketch Glass is [MIT licensed](LICENSE).

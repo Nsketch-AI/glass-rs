@@ -4,4 +4,4 @@ version = 4
 
 [[package]]
 name = "nsketch-glass"
-version = "0.2.0"
+version = "0.2.1"

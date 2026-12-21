@@ -1,6 +1,6 @@
 {
   "name": "@nsketch-ai/glass",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Rust-powered glass controls for React over live video",
   "license": "MIT",

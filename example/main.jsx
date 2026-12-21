@@ -107,7 +107,7 @@ function App() {
   return (
     <main>
       <header>
-        <b>nSketch AI</b>
+        <b>Nsketch AI</b>
         <span>Glass &nbsp; / &nbsp; 0.2</span>
         <a href="https://github.com/Nsketch-AI/glass-rs">GitHub ↗</a>
       </header>
@@ -200,7 +200,7 @@ function App() {
       </article>
       <details>
         <summary>Use in React</summary>
-        <pre>{`npm install github:Nsketch-AI/glass-rs#v0.2.0
+        <pre>{`npm install github:Nsketch-AI/glass-rs#v0.2.1
 
 import { GlassScene, GlassVideo, GlassSegmented } from '@nsketch-ai/glass'
 
