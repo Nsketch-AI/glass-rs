@@ -88,6 +88,8 @@ export declare function lensShapes(frame: LensFrame, radius: {
     segment: RadiusSpec | null;
     restBar: Rect;
     selectionColor?: Rgba;
+    pillTint?: Rgba;
+    nativeTrack?: boolean;
     tabBar?: boolean;
 }): Shape[];
 /**

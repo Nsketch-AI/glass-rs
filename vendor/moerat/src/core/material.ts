@@ -1,3 +1,4 @@
+import { iosFace } from "./ios";
 import type { Appearance, BoxShadow, Material, MaterialKind, Rgba } from "../protocol";
 
 /**
@@ -19,6 +20,7 @@ import type { Appearance, BoxShadow, Material, MaterialKind, Rgba } from "../pro
  * Clear glass is the same glass without frost and without tone: sharp, refracting, lit.
  */
 export interface MaterialOptions {
+  readonly preset?: "ios-dark" | "ios-light" | "moerat";
   readonly kind: MaterialKind;
   readonly appearance: Appearance;
   /** Border box size, CSS px. */
@@ -102,6 +104,7 @@ export function resolveMaterial(options: MaterialOptions): Material {
       ? mixShadow(restingShadow(panel), floatingShadow(dark), lifted)
       : restingShadow(panel);
 
+  const ios = options.preset === "ios-dark" || options.preset === "ios-light";
   if (kind === "clear") {
     return {
       kind,
@@ -110,9 +113,9 @@ export function resolveMaterial(options: MaterialOptions): Material {
       ...RIM,
       sharp: 0,
       rimSharp: 0,
-      lift: 0,
-      gain: 1,
-      curve: 0,
+      lift: ios ? 32 / 255 : 0,
+      gain: ios ? 1.035 : 1,
+      curve: ios ? 0.16 : 0,
       saturation: 1,
       ...lighting,
       tint,
@@ -124,8 +127,8 @@ export function resolveMaterial(options: MaterialOptions): Material {
   // The amount moves the face around the default (its middle): towards less frost and a fainter
   // face at the clear end, more frost and a stronger face at the tinted end.
   const amount = tintAmountOf(options.tintAmount);
-  const face = FACE[appearance];
-  const t = amount - 0.5;
+  const face = ios ? iosFace(dark, amount, shorter) : FACE[appearance];
+  const t = ios ? 0 : amount - 0.5;
   const range = 1 - (dark ? 0.3 : 0.5) * t;
   return {
     kind,
@@ -141,7 +144,8 @@ export function resolveMaterial(options: MaterialOptions): Material {
     curve: face.curve * range,
     saturation: face.saturation * (1 - 0.4 * t),
     ...lighting,
-    shine: dark ? 0.275 : 0.198,
+    shine: ios ? 0.17 : dark ? 0.275 : 0.198,
+    sheen: ios ? 0.048 : lighting.sheen,
     hairline: dark ? 0.46 : 0.38,
     tint,
     dim: 0,

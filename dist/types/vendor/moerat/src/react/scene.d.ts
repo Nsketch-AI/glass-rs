@@ -11,6 +11,8 @@ export interface GlassSceneProps extends ComponentPropsWithRef<"div"> {
      * `captureRoot` wins when both are given.
      */
     captureClosest?: string;
+    /** Opt in to light or dark iOS-style Nsketch controls. Omit for the original Moerat styling. */
+    preset?: "ios-dark" | "ios-light" | "moerat";
     /** Default material for surfaces. Default: "regular". */
     material?: MaterialKind;
     /** Default: follows `prefers-color-scheme`. */
@@ -48,5 +50,5 @@ export declare function sameSceneOptions(a: SceneOptions, b: SceneOptions): bool
  * loads when the first scene mounts; until then components render as plain DOM and
  * `useGlassScene()` returns null.
  */
-export declare function GlassScene({ captureRoot, captureClosest, material, appearance, tintAmount, backdrop, telemetry, adaptive, specular, children, ref, ...props }: GlassSceneProps): import("react").JSX.Element;
+export declare function GlassScene({ captureRoot, captureClosest, preset, material, appearance, tintAmount, backdrop, telemetry, adaptive, specular, children, ref, ...props }: GlassSceneProps): import("react").JSX.Element;
 export {};

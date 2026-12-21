@@ -29,6 +29,7 @@ export class BitmapStore {
   private readonly drawn = new WeakSet<Resource>();
   private idlePixels = 0;
   private nextId = 1;
+  private readonly live = new WeakSet<FrameSource>();
   private uploads = new Map<number, FrameSource>();
   private releases: number[] = [];
   /** Bitmap ids the worker has received. */
@@ -116,6 +117,7 @@ export class BitmapStore {
       image.close();
       return;
     }
+    this.live.add(image);
     const wasReady = resource.state === "ready";
     const resized = resource.width !== widthOf(image) || resource.height !== heightOf(image);
     this.ready(resource, image);
@@ -197,7 +199,7 @@ export class BitmapStore {
     const bitmaps: BitmapUpload[] = [];
     const transfer: FrameSource[] = [];
     for (const [id, image] of this.uploads) {
-      bitmaps.push({ id, image, snapshot: "width" in image && isSnapshot(image) });
+      bitmaps.push({ id, image, live: this.live.has(image), snapshot: "width" in image && isSnapshot(image) });
       transfer.push(image);
       this.sent.add(id);
     }

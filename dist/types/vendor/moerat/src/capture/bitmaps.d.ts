@@ -23,6 +23,7 @@ export declare class BitmapStore {
     private readonly drawn;
     private idlePixels;
     private nextId;
+    private readonly live;
     private uploads;
     private releases;
     /** Bitmap ids the worker has received. */

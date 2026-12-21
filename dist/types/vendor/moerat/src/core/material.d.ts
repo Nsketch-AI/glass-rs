@@ -18,6 +18,7 @@ import type { Appearance, Material, MaterialKind, Rgba } from "../protocol.js";
  * Clear glass is the same glass without frost and without tone: sharp, refracting, lit.
  */
 export interface MaterialOptions {
+    readonly preset?: "ios-dark" | "ios-light" | "moerat";
     readonly kind: MaterialKind;
     readonly appearance: Appearance;
     /** Border box size, CSS px. */

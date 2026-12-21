@@ -52,6 +52,7 @@ uniform int uFrosted;
 uniform float uInvFrostGamma;
 
 uniform sampler2D uLabels;
+uniform int uNativeTrack;
 uniform int uLabeled; // 0 none, 1 native colors, 2 moving selection accent, -1 selection without labels
 uniform vec4 uSelectionColor;
 uniform vec4 uLabelMap;
@@ -409,7 +410,9 @@ vec3 behindAt(vec2 local) {
 vec3 face(vec3 seen) {
   if (uFace.x == 0.0) return seen; // Clear glass.
   float l = dot(seen, LUMA);
-  float tl = uFace.x + l * (uFace.y - uFace.z * l);
+  // iOS dark has a soft ceiling. Beyond its peak keep highlights level.
+  float level = uFace.z > 0.0 && 2.0 * uFace.z > uFace.y ? min(l, uFace.y / (2.0 * uFace.z)) : l;
+  float tl = uFace.x + level * (uFace.y - uFace.z * level);
   // Recover subtle colors lost to frost, easing off on vivid pixels before channels clip.
   float chroma = max(max(seen.r, seen.g), seen.b) - min(min(seen.r, seen.g), seen.b);
   float saturation = uFace.w * (1.0 - 0.38 * smoothstep(0.12, 0.72, chroma));
@@ -544,7 +547,7 @@ vec4 pillsAt(vec2 p, out float selected) {
     if ((uLabeled == 2 || uLabeled < 0) && uShapeTint[i].a == 0.0 && uOptics.x > 0.5)
       tint = vec4(0.0, 0.0, 0.0, 0.34);
     // On light glass the pill is a touch lighter at the top, like a lit groove.
-    float lift = uOptics.x > 0.5 ? 1.0 : 1.0 + 0.17 * clamp(-(p.y - uBox[i].y) / max(uBox[i].w, 1.0), -1.0, 1.0);
+    float lift = uOptics.x > 0.5 || uShapeTint[i].a == 1.0 ? 1.0 : 1.0 + 0.17 * clamp(-(p.y - uBox[i].y) / max(uBox[i].w, 1.0), -1.0, 1.0);
     vec4 ink = vec4(clamp(tint.rgb * lift, 0.0, 1.0) * tint.a, tint.a) * c;
     sum = ink + sum * (1.0 - ink.a);
   }
@@ -1138,6 +1141,24 @@ void main() {
   vec4 color = composeWithLens(p);
 #else
   vec4 color = groundAt(p, true, 0.0, 0.0);
+#endif
+#if defined(GLASS_PILLS) || defined(GLASS_BAR) || defined(GLASS_EXTENDED)
+  // White labels stay in the DOM. The flat center uses the browser's live
+  // backdrop so a delayed video upload cannot replace it with an older tile.
+  // Keep the optical edges, shadow and pill premultiplied in the GPU layer.
+  if (uNativeTrack == 1 && color.a > 0.0) {
+    float depth = -shapeDistanceOnly(0, p);
+    float weight = 1.0 - smoothstep(0.0, 2.5, depth);
+    if (uLensEnd == 2) {
+      float edge = abs(shapeDistanceOnly(1, p));
+      float shoulder = 1.0 - smoothstep(0.0, 6.0, edge);
+      float lens = 1.0 - smoothstep(-1.0, 1.0, shapeDistanceOnly(1, p));
+      weight = max(weight, uShape[1].z * max(shoulder, 0.38 * lens));
+    }
+    float selection;
+    vec4 ink = pillsAt(p, selection);
+    color = mix(ink, color, weight);
+  }
 #endif
   outColor = color * uOpacity;
 }

@@ -40,6 +40,7 @@ var d = 8 * 1024 * 1024, f = 512, p = class {
 	drawn = /* @__PURE__ */ new WeakSet();
 	idlePixels = 0;
 	nextId = 1;
+	live = /* @__PURE__ */ new WeakSet();
 	uploads = /* @__PURE__ */ new Map();
 	releases = [];
 	sent = /* @__PURE__ */ new Set();
@@ -99,6 +100,7 @@ var d = 8 * 1024 * 1024, f = 512, p = class {
 			t.close();
 			return;
 		}
+		this.live.add(t);
 		let n = e.state === "ready", r = e.width !== i(t) || e.height !== a(t);
 		this.ready(e, t), r && n && (e.generation += 1), (!n || r) && this.onReady(e);
 	}
@@ -148,6 +150,7 @@ var d = 8 * 1024 * 1024, f = 512, p = class {
 		for (let [n, r] of this.uploads) e.push({
 			id: n,
 			image: r,
+			live: this.live.has(r),
 			snapshot: "width" in r && u(r)
 		}), t.push(r), this.sent.add(n);
 		this.uploads = /* @__PURE__ */ new Map();
@@ -328,6 +331,7 @@ var O = (e, t, n = .01) => Math.abs(e.x - t.x) < n && Math.abs(e.y - t.y) < n &&
 			id: e,
 			el: t,
 			parent: n,
+			owner: 0,
 			baseX: i.x,
 			baseY: i.y,
 			zoom: r,
@@ -393,9 +397,9 @@ var O = (e, t, n = .01) => Math.abs(e.x - t.x) < n && Math.abs(e.y - t.y) < n &&
 		let t = this.scrollerOf.get(e);
 		return t === void 0 ? void 0 : this.scrollers.get(t);
 	}
-	ensureScroller(e, t, n, r) {
-		let i = this.scrollerOf.get(e), a = i === void 0 ? void 0 : this.scrollers.get(i);
-		return a ? a.parent !== t && (a.parent = t, this.changedScrollers.add(a.id), this.chains.clear()) : (a = this.state(this.nextScroller++, e, t, n), this.scrollers.set(a.id, a), this.scrollerOf.set(e, a.id), this.changedScrollers.add(a.id)), a.zoom = n, a.clip = r, a;
+	ensureScroller(e, t, n, r, i = 0) {
+		let a = this.scrollerOf.get(e), o = a === void 0 ? void 0 : this.scrollers.get(a);
+		return o ? o.parent !== t && (o.parent = t, this.changedScrollers.add(o.id), this.chains.clear()) : (o = this.state(this.nextScroller++, e, t, n), this.scrollers.set(o.id, o), this.scrollerOf.set(e, o.id), this.changedScrollers.add(o.id)), i !== o.owner && (o.owner = i, this.changedScrollers.add(o.id)), o.zoom = n, o.clip = r, o;
 	}
 	ensureClip(e, t, n, r, i) {
 		let a = this.clipOf.get(e), o = a === void 0 ? void 0 : this.clips.get(a);
@@ -455,7 +459,8 @@ var O = (e, t, n = .01) => Math.abs(e.x - t.x) < n && Math.abs(e.y - t.y) < n &&
 			let n = this.scrollers.get(e);
 			n && e !== 0 && t.push({
 				id: e,
-				parent: n.parent
+				parent: n.parent,
+				owner: n.owner
 			});
 		}
 		let i = e ? this.clips.keys() : this.changedClips.values();
@@ -787,7 +792,9 @@ async function J(e, t, n) {
 			resizeQuality: "high",
 			premultiplyAlpha: "premultiply"
 		});
-		return e instanceof HTMLImageElement || K(r) ? r : (r.close(), e instanceof HTMLCanvasElement && le.add(e), null);
+		if (K(r)) return r;
+		if (r.close(), e instanceof HTMLImageElement) throw Error("Unreadable decoded bitmap");
+		return e instanceof HTMLCanvasElement && le.add(e), null;
 	} catch {
 		try {
 			let r = new OffscreenCanvas(t, n), i = r.getContext("2d");
@@ -839,6 +846,9 @@ var ve = class {
 		let n = this.bindings.get(e);
 		return n ? (t && (n.size = t), n.resource) : null;
 	}
+	sample(e) {
+		for (let t of this.bindings.values()) t.element instanceof HTMLCanvasElement || (t.active = t.size !== null && e(t.element), t.active && t.dirty && t.grab());
+	}
 	add(e) {
 		let t = this.bindings.get(e);
 		if (t) return () => this.remove(e, t);
@@ -847,6 +857,9 @@ var ve = class {
 			resource: n,
 			size: null,
 			busy: !1,
+			active: !1,
+			dirty: !0,
+			grab: () => l(),
 			stop: () => {
 				r = !0;
 				for (let e of o) e();
@@ -864,9 +877,14 @@ var ve = class {
 			};
 			if (!(o.width > 0 && o.height > 0) || (t ? !ce(t) || t.readyState < 2 : !ue(e))) return;
 			let l = c.size ?? o;
-			c.busy = !0;
+			c.dirty = !1;
 			let u = t ? s(t, l) : null;
-			(u ? Promise.resolve(u) : J(e, l.width, l.height)).then((t) => {
+			if (u) {
+				let t = n.state !== "ready" || n.width !== i(u) || n.height !== a(u);
+				this.store.replace(n, u), t && this.invalidate(e);
+				return;
+			}
+			c.busy = !0, J(e, l.width, l.height).then((t) => {
 				if (c.busy = !1, !t) return;
 				if (r) {
 					t.close();
@@ -879,24 +897,29 @@ var ve = class {
 			});
 		};
 		if (e instanceof HTMLVideoElement) {
+			let t = () => {
+				c.dirty = !0, c.active && this.onFrame();
+			};
 			if (typeof e.requestVideoFrameCallback == "function") {
-				let t = 0, n = () => {
-					r || (t = e.requestVideoFrameCallback(n), l());
+				let n = 0, i = () => {
+					r || (n = e.requestVideoFrameCallback(i), t());
 				};
-				t = e.requestVideoFrameCallback(n), o.push(() => e.cancelVideoFrameCallback(t));
+				n = e.requestVideoFrameCallback(i), o.push(() => e.cancelVideoFrameCallback(n));
 			} else {
-				let t = 0, n = () => {
-					t = 0, !(r || e.paused || e.ended) && (l(), t = requestAnimationFrame(n));
-				}, i = () => {
-					t ||= requestAnimationFrame(n);
+				let n = 0, i = () => {
+					n = 0, !(r || e.paused || e.ended) && (t(), n = requestAnimationFrame(i));
+				}, a = () => {
+					n ||= requestAnimationFrame(i);
 				};
-				e.addEventListener("play", i), o.push(() => {
-					e.removeEventListener("play", i), cancelAnimationFrame(t);
-				}), i();
+				e.addEventListener("play", a), o.push(() => {
+					e.removeEventListener("play", a), cancelAnimationFrame(n);
+				}), a();
 			}
-			let t = () => l();
-			e.addEventListener("seeked", t), e.addEventListener("loadeddata", t), o.push(() => {
-				e.removeEventListener("seeked", t), e.removeEventListener("loadeddata", t);
+			let n = () => {
+				t(), this.invalidate(e);
+			};
+			e.addEventListener("seeked", n), e.addEventListener("loadeddata", n), o.push(() => {
+				e.removeEventListener("seeked", n), e.removeEventListener("loadeddata", n);
 			});
 		} else {
 			let t = 0, n = !0, i = () => {
@@ -908,7 +931,7 @@ var ve = class {
 				a?.disconnect(), cancelAnimationFrame(t);
 			}), t = requestAnimationFrame(i);
 		}
-		return l(), this.invalidate(e), () => this.remove(e, c);
+		return e instanceof HTMLCanvasElement && l(), this.invalidate(e), () => this.remove(e, c);
 	}
 	remove(e, t) {
 		this.bindings.get(e) === t && (t.stop(), this.bindings.delete(e), this.store.drop(t.resource), this.invalidate(e));
@@ -2134,7 +2157,7 @@ var hn = class {
 			e.clip = i;
 			let o = /^(auto|scroll)$/.test(z) || /^(auto|scroll)$/.test(B), s = (z === "hidden" || B === "hidden") && (n.scrollTop !== 0 || n.scrollLeft !== 0 || !!this.frames.scrollerFor(n));
 			if (o || s) {
-				let r = this.frames.ensureScroller(n, l.scroller, S, i);
+				let r = this.frames.ensureScroller(n, l.scroller, S, i, L);
 				e.scroller = r.id;
 				let a = this.frames.chain(l.scroller), o = this.frames.chain(r.id), s = M(t, o.x - a.x, o.y - a.y);
 				r.cull = j(s, Math.max(s.width, 256), Math.max(s.height, 256)), R = {
@@ -3002,7 +3025,7 @@ function kn(e, n, r) {
 			let i = n.surfaceRect?.(t), a;
 			if (i) {
 				if (i.width <= 0 || i.height <= 0) continue;
-				a = j(i, wn, wn);
+				a = n.sampleRect?.(t) ?? j(i, wn, wn);
 			} else {
 				let e = t.getBoundingClientRect();
 				if (e.width <= 0 || e.height <= 0) continue;
@@ -3176,7 +3199,7 @@ function kn(e, n, r) {
 			t === 2 ? (e.moved = !1, i.push(e)) : t === 1 ? a = !0 : e.moved = !1;
 		}
 		let s = [..._];
-		_.clear(), (r.length || i.length || s.length) && ye(r, i, s), (a || f.size) && D(), be(), t && n.requestFrame();
+		_.clear(), (r.length || i.length || s.length) && ye(r, i, s), d.sample(he), (a || f.size) && D(), be(), t && n.requestFrame();
 	}
 	function Te(t) {
 		if (o) return;

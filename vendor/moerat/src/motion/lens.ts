@@ -544,6 +544,8 @@ export function lensShapes(
     segment: RadiusSpec | null;
     restBar: Rect;
     selectionColor?: Rgba;
+    pillTint?: Rgba;
+    nativeTrack?: boolean;
     tabBar?: boolean;
   },
 ): Shape[] {
@@ -561,6 +563,7 @@ export function lensShapes(
   const shapes: Shape[] = [
     shape("body", frame.bar, barRadii, {
       light: frame.barLight,
+      nativeTrack: radius.nativeTrack,
       selectionColor: radius.selectionColor,
     }),
   ];
@@ -578,6 +581,7 @@ export function lensShapes(
     shapes.push(
       shape("pill", frame.pill, pillRadii(frame.bar, frame.pill, barRadii, radius.segment), {
         alpha: frame.pillAlpha,
+        tint: radius.pillTint,
       }),
     );
   if (frame.lensAlpha > 0.001)

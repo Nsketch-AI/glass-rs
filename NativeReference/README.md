@@ -1,0 +1,39 @@
+# Nsketch Glass for iOS 27
+
+The top panel runs native SwiftUI. The bottom panel runs a bundled React build of Nsketch Glass inside WKWebView. The renderer uses WebGL 2 and the motion engine uses Rust compiled to WebAssembly. Both panels use the same six photos and, when bundled, the same muted sample video. Nothing in the app needs a dev server.
+
+## Try the comparison
+
+Open `GlassReference.xcodeproj` in Xcode 27 and run the GlassReference scheme on an iOS 27 iPhone simulator. The packaged Xcode project includes the media and compiled web preview.
+
+- Choose Segmented, Inline, Feed, Buttons, Surface, Clear, Switch or Slider from the title menu. Segmented and Feed use a native segmented Picker with a regular glass capsule. Inline uses the Picker by itself. The button reference uses interactive circles. Selection, toggle and slider values are shared across panels. Drag each panel separately to compare its movement.
+- Use the appearance button for dark or light and the palette for color tints. Strong tint increases color opacity from 25% to 70%.
+- Use **SDK tint** to adjust how much background passes through regular glass. Tap the percentage to return to Default. The slider controls only the SDK. For the Apple panel use [Settings → Appearance → Liquid Glass](https://support.apple.com/en-euro/guide/iphone/iphd6804774e/27/ios/27) on the simulator. Match the two sliders manually. Clear is a separate material.
+- Choose the play swatch for live video. The pause button cues a frame at about one second and sends the decoded presentation timestamp to AVPlayer. The two decoders can drift during playback. Use the paused view for static measurements.
+- **Rust / WebKit · Live** means a surface has entered the renderer. Ready is normal for a switch or slider at rest. Discard any sample that shows Fallback.
+
+## Rebuild from the SDK checkout
+
+Install Xcode 27, the iOS 27 runtime, XcodeGen, npm and Rust with the wasm32-unknown-unknown target. The media and Xcode project are generated locally. To add video to a clean clone, put a short H.264 MP4 at `playground/public/clip.mp4` before building. The sample media is excluded from the source repository.
+
+```sh
+npm ci
+npm run build
+npm run build:reference
+open NativeReference/GlassReference.xcodeproj
+```
+
+The preview uses an offline simulated page with local blob URLs. No remote content is fetched. Rebuild after changing the SDK. The packaged copy of the native app can be built on its own. Updating its embedded preview requires the SDK checkout.
+
+## Reproduce a measurement
+
+Use the iPhone 17 Pro Max simulator at default text size in portrait. The calibrated layout uses 1320 × 2868 screenshots. Launch arguments select a repeatable sample. These commands assume only the target simulator is booted.
+
+```sh
+xcrun simctl launch --terminate-running-process booted ai.nsketch.GlassReference -kind Segmented -theme light -bg aurora -amount 0.5 -tint None
+sleep 5
+xcrun simctl io booted screenshot paired-Segmented-light-aurora.png
+node NativeReference/measure.mjs paired-Segmented-light-aurora.png
+```
+
+For video, use `-bg video -still YES`. For a blue color tint, use `-tint Blue`. The script needs Node and ffmpeg. It measures the mean absolute difference between the 8-bit RGB channels in the full paired control rectangles, including edges, icons and labels. A lower score is closer. The separate background patch helps catch frame drift. The measurement does not quantify touch latency, frame pacing or device-specific HDR. Apple's renderer remains the visual reference.

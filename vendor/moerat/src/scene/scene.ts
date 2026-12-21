@@ -43,6 +43,7 @@ import type { RenderClient } from "../render/client";
 import { createActivity } from "./activity";
 import { createBoost } from "./ios/boost";
 import { hasGestureEvents, isAppleTouchDevice } from "./ios/detect";
+import { frostReach, frostSigma, readBounds } from "../render/read-bounds";
 import { createDragPad } from "./ios/drag-pad";
 import type { DragPad, DragPadHandlers } from "./ios/drag-pad";
 import { initialLensRoom, lensCanvasRoom } from "./lens-room";
@@ -67,6 +68,7 @@ import { RESTING_ANGLE, approachAngle, lightAngle, subscribeLight } from "./ligh
 import type { Telemetry } from "./telemetry";
 
 export interface GlassSceneOptions {
+  readonly preset?: "ios-dark" | "ios-light" | "moerat";
   /** The element whose content glass refracts. Default: `document.body`. */
   readonly root?: HTMLElement;
   /** Default material for surfaces. Default: "regular". */
@@ -512,6 +514,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   const touchQuery = safeMatchMedia("(pointer: coarse)");
   let appearanceOption = options.appearance ?? "auto";
   let material: MaterialKind = options.material ?? "regular";
+  let preset = options.preset;
   let tintAmount: TintAmount | undefined = options.tintAmount;
   let backdropOption = options.backdrop;
   let adaptiveOption = options.adaptive ?? true;
@@ -789,6 +792,21 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       if (!record) return null;
       if (!record.visible) return HIDDEN_RECT;
       return record.measured ? record.screen : null;
+    },
+    sampleRect(element) {
+      const record = element instanceof HTMLElement ? surfaces.get(element) : undefined;
+      if (!record?.measured || !record.visible) return null;
+      const { screen, size } = record;
+      const sx = size.width > 0 ? screen.width / size.width : 1;
+      const sy = size.height > 0 ? screen.height / size.height : 1;
+      const [l, t, r, b] = readBounds({ shapes: shapesOf(record) });
+      const margin = frostReach(frostSigma(materialOf(record).frost)) + 1;
+      return {
+        x: screen.x + l * sx - margin,
+        y: screen.y + t * sy - margin,
+        width: (r - l) * sx + 2 * margin,
+        height: (b - t) * sy + 2 * margin,
+      };
     },
     scriptedAnimations: () => (root.getRootNode() === doc ? activity.scriptedAnimations() : null),
     onScrolled() {
@@ -1388,11 +1406,12 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     const levelsKey = levels
       ? `${levels.luma.toFixed(3)},${levels.contrast.toFixed(3)},${levels.bright.toFixed(3)},${levels.detail.toFixed(3)}`
       : "";
-    const key = `${kind}|${String(tintAmount)}|${look}|${width}|${height}|${tint?.join(",") ?? ""}|${floating}|${exiting}|${flipping ? mix.toFixed(3) : ""}|${levelsKey}|${tone}|${adapts ? labels.toFixed(3) : ""}|${shadowLift.toFixed(3)}`;
+    const key = `${preset}|${kind}|${String(tintAmount)}|${look}|${width}|${height}|${tint?.join(",") ?? ""}|${floating}|${exiting}|${flipping ? mix.toFixed(3) : ""}|${levelsKey}|${tone}|${adapts ? labels.toFixed(3) : ""}|${shadowLift.toFixed(3)}`;
     if (!record.material || key !== record.materialKey) {
       const resolve = (appearance: Appearance) =>
         resolveMaterial({
           kind,
+          preset,
           appearance,
           width,
           height,
@@ -2257,6 +2276,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     },
     configure(next) {
       if (next.material !== undefined) material = next.material;
+      if ("preset" in next) preset = next.preset;
       if ("tintAmount" in next) tintAmount = next.tintAmount;
       if (next.appearance !== undefined) appearanceOption = next.appearance;
       if (next.telemetry !== undefined) telemetry.setEnabled(next.telemetry);

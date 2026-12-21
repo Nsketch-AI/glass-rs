@@ -7,6 +7,7 @@ export declare const shape: (role: ShapeRole, rect: Rect, radii: Radii, extra?: 
     merge?: number;
     tint?: Rgba | null;
     selectionColor?: Rgba;
+    nativeTrack?: boolean;
     tabLens?: boolean;
     stretchLabels?: boolean;
     light?: number;

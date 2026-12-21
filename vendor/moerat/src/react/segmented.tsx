@@ -8,10 +8,12 @@ import type {
 } from "react";
 import type { Appearance, MaterialKind, Rect, Rgba } from "../protocol";
 import type { RadiusSpec } from "../core/geometry";
+import { trackStyle } from "../core/ios";
 import type { LensLayout, LensMachine } from "../motion/lens";
 import type { BarFold } from "./tabbar-fold";
 import {
   SurfaceContext,
+  SceneContext,
   capturePointer,
   chain,
   pointIn,
@@ -27,6 +29,9 @@ import {
   useMergedRef,
   useSurfaceMotion,
 } from "./hooks";
+
+const darkPill: Rgba = [0.925, 0.925, 0.97, 0.30];
+const lightPill: Rgba = [1, 1, 1, 1];
 
 interface SegmentedContext {
   readonly value: string | null;
@@ -48,6 +53,8 @@ export interface GlassSegmentedProps extends Omit<
   onValueChange?: (value: string) => void;
   /** Tabs (`tablist`/`tab`) or a choice (`radiogroup`/`radio`). Default: "tabs". */
   kind?: "tabs" | "radio";
+  /** Keep long category lists inside a fixed glass track. Swipe to reveal more. */
+  scrollable?: boolean;
   disabled?: boolean;
   /**
    * Highlights along the rim that follow the pointer, or the device's tilt where the browser
@@ -92,13 +99,14 @@ export function GlassSegmented({
   defaultValue = null,
   onValueChange,
   kind = "tabs",
+  scrollable = false,
   disabled = false,
   specular,
   material,
   tint,
   radius = "capsule",
   segmentRadius,
-  labelsInGlass = true,
+  labelsInGlass: drawLabels,
   bleed,
   floating = false,
   appearance,
@@ -120,6 +128,16 @@ export function GlassSegmented({
 }) {
   const scene = useGlassScene();
   const tabBar = "data-lg-tabbar" in props;
+  const parentScene = useContext(SceneContext);
+  const preset = parentScene?.preset;
+  const ios = (preset === "ios-dark" || preset === "ios-light") && !tabBar;
+  const light = (appearance ?? (preset === "ios-light" ? "light" : "dark")) === "light";
+  const strip = useRef<HTMLDivElement>(null);
+  // Normal DOM text stays present during rapid scrolls and worker/canvas handoffs.
+  const labelsInGlass = drawLabels ?? !ios;
+  const nativeTrack = ios && !labelsInGlass && (material ?? scene?.material) === "regular" &&
+    typeof CSS !== "undefined" && (!tint || CSS.supports("color", "color-mix(in srgb, red, blue)")) && (CSS.supports("backdrop-filter", "blur(1px)") ||
+      CSS.supports("-webkit-backdrop-filter", "blur(1px)"));
   const engine = useGlassEngine();
   const [value, setValue] = useControllable<string | null>(valueProp, defaultValue, (next) => {
     if (next !== null) onValueChange?.(next);
@@ -143,7 +161,7 @@ export function GlassSegmented({
     overhang,
     body: true,
     floating: floating && !floatingControl,
-    shadowLift: floatingControl ? 1 : 0,
+    shadowLift: floatingControl && !ios ? 1 : 0,
     appearance,
     steady: !!fold,
   });
@@ -170,12 +188,17 @@ export function GlassSegmented({
       const machine = machineRef.current;
       const layout = layoutRef.current?.layout;
       if (!machine || !layout || !engine) return { shapes: [], moving: false };
-      const frame = machine.advance(dt, now);
+      const motion = machine.advance(dt, now);
+      // The floating profile supplies the spring and squash of the lifted
+      // lens. A press must not stretch or brighten the entire background.
+      const frame = ios ? { ...motion, bar: layout.bar, barLight: 0 } : motion;
       const shapes = engine.lensShapes(frame, {
         bar: radius,
         segment: segmentRadius ?? null,
         restBar: layout.bar,
         selectionColor: selectionColor.current,
+        pillTint: ios ? (light ? lightPill : darkPill) : undefined,
+        nativeTrack,
         tabBar,
       });
       const folded = fold?.current?.(shapes, layout.bar, slots.current, now, dt);
@@ -186,6 +209,7 @@ export function GlassSegmented({
     "still",
   );
 
+  useIsomorphicLayoutEffect(() => wake(), [wake, ios, light, nativeTrack]);
   const measure = useCallback((): { layout: LensLayout; values: string[] } | null => {
     if (!bar) return null;
     const items = [...bar.querySelectorAll<HTMLButtonElement>(segmentSelector)].filter(
@@ -279,6 +303,18 @@ export function GlassSegmented({
     };
   }, [bar, relayout, engine, wake]);
 
+  // The strip is a native scroller. Only its segments move, never the glass body.
+  useIsomorphicLayoutEffect(() => {
+    const row = strip.current;
+    const item = row?.querySelector<HTMLElement>("[data-lg-segment][data-selected]");
+    if (!row || !item) return;
+    const r = rectIn(item, row);
+    row.scrollTo({
+      left: row.scrollLeft + r.x + (r.width - row.clientWidth) / 2,
+      behavior: prefersReducedMotion() ? "instant" : "smooth",
+    });
+  }, [scrollable, value]);
+
   // The selection from outside (a click, the keyboard, a controlled value).
   useIsomorphicLayoutEffect(() => {
     const machine = machineRef.current;
@@ -362,7 +398,7 @@ export function GlassSegmented({
     wake();
   }, [disabled, wake]);
 
-  const padded = useDragPad(scene, bar, { down: press, move, up: release }, !disabled);
+  const padded = useDragPad(scene, bar, { down: press, move, up: release }, !disabled && !scrollable);
 
   const select = useCallback((next: string) => setValue(next), [setValue]);
   const context = useMemo<SegmentedContext>(
@@ -422,11 +458,15 @@ export function GlassSegmented({
     <>
       <div
         {...props}
+        style={nativeTrack ? { ...trackStyle(light, floating, parentScene?.tintAmount, tint), ...props.style } : props.style}
         ref={mergedRef}
         role={kind === "radio" ? "radiogroup" : "tablist"}
         aria-orientation="horizontal"
         aria-disabled={disabled || undefined}
         data-lg-segmented=""
+        data-lg-ios={ios ? (light ? "light" : "dark") : undefined}
+        data-lg-backdrop={nativeTrack || undefined}
+        data-lg-scrollable={scrollable || undefined}
         data-lg-native-labels={!labelsInGlass || undefined}
         onKeyDown={chain(keyDown, onKeyDown)}
         onPointerDown={chain((event: PointerEvent<HTMLDivElement>) => {
@@ -470,7 +510,11 @@ export function GlassSegmented({
         }, onLostPointerCapture)}
       >
         <SurfaceContext value={surface}>
-          <Context value={context}>{children}</Context>
+          <Context value={context}>
+            {scrollable ? (
+              <div data-lg-strip="" ref={strip} onScroll={relayout}>{children}</div>
+            ) : children}
+          </Context>
         </SurfaceContext>
       </div>
       {kind === "radio" && name !== undefined && (

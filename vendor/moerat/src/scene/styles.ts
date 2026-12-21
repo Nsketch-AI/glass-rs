@@ -120,12 +120,37 @@ const css = `
 :where([data-lg-button]):focus-visible{outline:var(--lg-focus-ring,2px solid Highlight);outline-offset:2px}
 :where([data-lg-segmented]){--_lg-selection:var(--lg-segment-selected-color,#0091ff);display:inline-flex;align-items:stretch;box-sizing:border-box;padding:var(--lg-segmented-padding,3px);border-radius:var(--lg-segmented-radius,999px);-webkit-tap-highlight-color:transparent;touch-action:pan-y}
 :where([data-lg-segment]){display:inline-flex;align-items:center;justify-content:center;gap:var(--lg-segment-gap,6px);flex:1 1 0;min-width:0;min-height:var(--lg-segment-height,26px);box-sizing:border-box;padding:0 var(--lg-segment-padding,10px);margin:0;border:0;border-radius:999px;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;outline-offset:-3px}
+[data-lg-segmented][data-lg-ios]{
+  --lg-segment-selected-color:#fff;--lg-segment-height:28px;--lg-segmented-padding:2px;
+  --lg-segment-padding:10px;font:500 13px/1.2 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  color:white;letter-spacing:-.08px;column-gap:4px
+}
+[data-lg-segmented][data-lg-ios=light]{color:black;--lg-segment-selected-color:#000}
+[data-lg-ios] [data-lg-segment]{padding-block:1px 0}
+[data-lg-ios] [data-lg-segment][data-selected]{font-weight:600;letter-spacing:.04px}
+/* Let the browser composite moving media in the flat center. The canvas
+   carries the refracted rim, lifted lens, pill, and shadows above it. */
+[data-lg-segmented][data-lg-backdrop]{
+  background:linear-gradient(var(--lg-track-tint),var(--lg-track-tint)),var(--lg-track-fill);
+  -webkit-backdrop-filter:var(--lg-track-filter);
+  backdrop-filter:var(--lg-track-filter)
+}
+[data-lg-strip] [data-lg-segment]:focus-visible{outline-offset:-3px}
+[data-lg-segmented][data-lg-scrollable]{max-width:100%;min-width:0;touch-action:pan-x pan-y}
+[data-lg-strip]{display:flex;width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;border-radius:inherit}
+[data-lg-strip]::-webkit-scrollbar{display:none}
+[data-lg-strip]>[data-lg-segment]{flex:1 0 auto;white-space:nowrap}
+[data-lg-ios=dark][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(235 235 245 / .30)}
+[data-lg-ios=light][data-lg-fallback] [data-lg-segment][data-selected]{background:white}
 :where([data-lg-segment]):disabled{cursor:default;opacity:var(--lg-disabled-opacity,.45)}
 :where([data-lg-segmented]):active [data-lg-segment]:focus,[data-lg-segment]:focus:not(:focus-visible){outline:none}
 @media(hover:hover) and (pointer:fine){
   :where([data-lg-fallback] [data-lg-segment]){transition:background-color 160ms ease-out}
   :where([data-lg-fallback] [data-lg-segment]:hover:not(:disabled,[data-selected])){background-color:rgb(0 0 0 / .05)}
   :where([data-lg-fallback][data-lg-appearance=dark] [data-lg-segment]:hover:not(:disabled,[data-selected])){background-color:rgb(255 255 255 / .08)}
+}
+:where([data-lg-preset="ios-light"],[data-lg-preset="ios-dark"]) [data-lg-switch]{
+  --lg-switch-width:64px;--lg-switch-height:28px;--lg-switch-thumb-width:37px
 }
 :where([data-lg-switch]){
   appearance:none;position:relative;display:inline-block;flex:none;box-sizing:border-box;

@@ -11,7 +11,8 @@ import type {
 } from "../protocol";
 import { Atlas } from "./atlas";
 import { DisplayList, surfaceScale } from "./display-list";
-import { FrostCache, frostReach, type Frost } from "./frost";
+import { FrostCache, type Frost } from "./frost";
+import { frostReach, frostSigma } from "./read-bounds";
 import {
   abortProgram,
   completionQuery,
@@ -45,7 +46,7 @@ import {
   toPixels,
   holding,
   union,
-  withBox,
+  joinExact,
   withPainted,
   type Box,
   type Region,
@@ -68,8 +69,6 @@ import {
  *    and lower surfaces only where it reads, so an unchanged placeholder is never re-presented.
  */
 
-/** Extra CSS px repainted around what glass reads, so small moves reuse the backdrop. */
-const MARGIN = 64;
 /** The GL canvas's size is a multiple of this. */
 const CANVAS_STEP = 128;
 /** Frames of history the GL canvas is sized for when it shrinks. */
@@ -84,6 +83,7 @@ export interface Timings {
   /** Of `surfaces`, how many were redrawn only in part, and the device px redrawn in all. */
   partial: number;
   pixels: number;
+  livePixels: number;
 }
 
 interface Slot {
@@ -102,7 +102,7 @@ interface Slot {
 
 /**
  * A placeholder's pixels, by what they depend on. `whole`: inputs that change every pixel (size,
- * shadow, labels). `inside`: what shows only inside the shapes (the backdrop where the glass
+ * shadow). `inside`: what shows only inside the shapes (labels, the backdrop where the glass
  * reads, where it is on screen, and the material's frost and tone). `shapes`: one hash per shape
  * (lo, hi, lo, hi, ...), and `boxes` the local CSS px each one's change reaches (its shadow, lens
  * ring and merging).
@@ -476,6 +476,7 @@ export class Renderer {
       surfaces: 0,
       partial: 0,
       pixels: 0,
+      livePixels: 0,
     };
     const gpu = this.gpu;
     if (!gpu || this.gl.isContextLost()) return timings;
@@ -555,7 +556,9 @@ export class Renderer {
     const need: Region[] = groups.map(() => []);
     for (let level = groups.length - 1; level >= 0; level -= 1) {
       let region: Region = need[level + 1] ?? [];
-      for (const plan of groups[level] ?? []) region = withBox(region, intersect(plan.paint, view));
+      for (const plan of groups[level] ?? []) {
+        if (!isEmpty(plan.paint)) region = joinExact(region, plan.paint);
+      }
       need[level] = region;
     }
     const levels: Level[] = [];
@@ -590,7 +593,7 @@ export class Renderer {
         usedAt: 0,
       });
       // The layer depends on the lower surfaces that can draw where it holds pixels or is about
-      // to (`need` and the margin composed around it), so glass moving elsewhere keeps it.
+      // to (`need`), so glass moving elsewhere keeps it.
       hash.begin();
       hash.pair(below.lo, below.hi);
       for (const plan of lower)
@@ -692,6 +695,7 @@ export class Renderer {
     }
     // Let drivers compile the visible variants together, overlapping backdrop preparation.
     for (const plan of drawn) if (plan.set.shapes.length) gpu.glass.prepare(plan.set);
+    timings.livePixels = this.list.sampleLive(this.atlas, need[0] ?? [], scale);
     gpu.painter.sync(this.list, this.atlas, this.list.clipVersion);
     gpu.painter.setFrame(offsets, this.scrollVersion, () =>
       this.ownerTable(frame.surfaces, offsets),
@@ -957,8 +961,8 @@ export class Renderer {
 
   /**
    * The device px of a dirty placeholder whose pixels differ from what it shows (see `Shown`),
-   * and remember what it will show. Everything when its size, shadow or labels changed. Else:
-   * the shapes, if the backdrop or the material's tone changed (inside the shapes; outside them,
+   * and remember what it will show. Everything when its size or shadow changed. Else:
+   * the shapes, if the backdrop, labels or material tone changed (inside the shapes; outside them,
    * shadows, rings and outlines depend only on the shapes and the shadow), and around each shape
    * that changed, before and after, as far as its change reaches.
    */
@@ -982,10 +986,6 @@ export class Renderer {
     // changes) shows inside the shapes, like the backdrop.
     hash.pair(material.wholeLo, material.wholeHi);
     hash.flag(surface.labelsInGlass);
-    if (surface.labelsInGlass) {
-      hash.exact(this.list.ownerVersion(surface.id));
-      hash.exact(this.scrollVersion);
-    }
     hash.exact(set.bodyEnd);
     hash.exact(set.lensEnd);
     hash.exact(count);
@@ -994,6 +994,11 @@ export class Renderer {
     const wholeHi = hash.hi;
     hash.begin();
     hash.pair(plan.backdropLo, plan.backdropHi);
+    // Labels are sampled by the body and lens only. A label change leaves the shadow intact.
+    if (surface.labelsInGlass) {
+      hash.exact(this.list.ownerVersion(surface.id));
+      hash.exact(this.list.labelScrollVersion(surface.id, this.scrollVersion));
+    }
     hash.pair(material.lo, material.hi);
     hash.finish();
     const insideLo = hash.lo;
@@ -1052,7 +1057,7 @@ export class Renderer {
     const [r, g, b, a] = this.list.backdrop;
     for (const box of missing) {
       const pixels = toPixels(
-        intersect(expand(box, MARGIN), view),
+        intersect(box, view),
         scale,
         this.sceneWidth,
         this.sceneHeight,
@@ -1100,7 +1105,7 @@ export class Renderer {
     const regions: { region: Box; pixels: Box }[] = [];
     for (const box of missing) {
       const region = intersect(
-        intersect(expand(box, MARGIN), holding(below.layer.valid, box)),
+        intersect(box, holding(below.layer.valid, box)),
         view,
       );
       const pixels = toPixels(region, scale, this.sceneWidth, this.sceneHeight);
@@ -1277,7 +1282,8 @@ export class Renderer {
       slot.labels = createTarget(gl, width, height);
       slot.labelSignature = "";
     }
-    const signature = `${this.list.ownerVersion(surface.id)}:${this.scrollVersion}:${surface.bleed.join(",")}:${dpr}:${scale}`;
+    const labelScroll = this.list.labelScrollVersion(surface.id, this.scrollVersion);
+    const signature = `${this.list.ownerVersion(surface.id)}:${labelScroll}:${surface.bleed.join(",")}:${dpr}:${scale}`;
     if (slot.labelSignature !== signature) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, slot.labels.framebuffer);
       gl.disable(gl.SCISSOR_TEST);
@@ -1606,7 +1612,7 @@ function materialFacts(material: Material): MaterialFacts {
   part.text(material.appearance);
   hashShadow(part, material.shadow);
   part.finish();
-  const sigma = material.frost >= 0.5 ? Math.round(material.frost * 2) / 2 : 0;
+  const sigma = frostSigma(material.frost);
   const shadow = material.shadow;
   return {
     material,
@@ -1738,21 +1744,12 @@ function byDrawState(a: Job, b: Job): number {
 
 /**
  * Whether a lower surface's `footprint` can draw where a layer holds pixels (`valid`) or will
- * compose this frame (each box of `need` and the MARGIN around it, see `ensureLayer`).
+ * compose this frame (`need` includes the complete frost and refraction reach).
  */
 function reaches(footprint: Box, valid: Region, need: Region): boolean {
   if (isEmpty(footprint)) return false;
   for (const box of valid) if (intersects(footprint, box)) return true;
-  for (const box of need) {
-    if (isEmpty(box)) continue;
-    if (
-      footprint[0] < box[2] + MARGIN &&
-      box[0] - MARGIN < footprint[2] &&
-      footprint[1] < box[3] + MARGIN &&
-      box[1] - MARGIN < footprint[3]
-    )
-      return true;
-  }
+  for (const box of need) if (!isEmpty(box) && intersects(footprint, box)) return true;
   return false;
 }
 
@@ -1927,6 +1924,7 @@ function hashShape(h: Hash, shape: Shape): void {
   h.flag(!!shape.taperMerge);
   h.numbers(shape.tint);
   if (shape.selectionColor) h.numbers(shape.selectionColor);
+  h.flag(!!shape.nativeTrack);
   h.flag(!!shape.tabLens);
   h.flag(!!shape.stretchLabels);
   h.json(shape.light);

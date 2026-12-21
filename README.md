@@ -1,10 +1,32 @@
 # Nsketch Glass
 
-React 19 glass controls with live video refraction. This SDK uses [Moerat Liquid Glass at ffc394c](https://github.com/unzoid/liquid-glass/tree/ffc394cc439af27c62523b3c47a83714b87488f1) for the visuals, controls and gesture handling. Rust compiled to WebAssembly evaluates the springs and drag stretch. A WebGL2 worker draws the glass using Moerat's original shaders.
+React 19 glass controls with live video refraction. This SDK uses [Moerat Liquid Glass at ffc394c](https://github.com/unzoid/liquid-glass/tree/ffc394cc439af27c62523b3c47a83714b87488f1) for the visuals, controls and gesture handling. Rust compiled to WebAssembly evaluates the springs and drag stretch. A WebGL2 worker draws the glass with shaders adapted from Moerat.
 
 [Download the interactive playground](https://github.com/Nsketch-AI/glass-rs/releases/download/v0.2.1/glass.html) · [React component reference](vendor/moerat/README.md) · [Performance](#performance)
 
 Open the downloaded HTML in a browser and choose **Try a video**. Drag the selector across the moving image. Your video stays on the device.
+
+## iOS comparison build
+
+[Interactive playground](https://nsketch-glass.vercel.app/liquid-glass/segmented) · [Light mode](https://nsketch-glass.vercel.app/liquid-glass/segmented?style=light) · [Video grid](https://nsketch-glass.vercel.app/liquid-glass/segmented?feed=grid) · [Native comparison app](NativeReference/README.md)
+
+The comparison presets are included in this checkout. The older v0.2.1 release below predates these changes.
+
+```tsx
+<GlassScene preset="ios-dark" tintAmount={0.5}>
+  <GlassSegmented
+    floating aria-label="Period" defaultValue="Week" style={{ width: 240 }}
+    items={["Day", "Week", "Month"].map(label => ({ label, value: label }))}
+  />
+</GlassScene>
+```
+
+- Select `ios-light` or `ios-dark` for the measured profiles. Omit the preset for Moerat.
+- Set `tintAmount` between 0 and 1 for regular glass. The names `clear`, `default`, and `tinted` correspond to 0, 0.5 and 1.
+- Set `material="clear"` for the separate sharp, refracting material. Its opacity is independent of the regular glass slider.
+- Set a control's `tint` to a CSS color with alpha, such as `#0a84ff40`, to apply a color tint.
+
+The segmented control composites the frosted center over the current backdrop while the worker refracts the rim and moving lens. Video uploads are limited to regions the optics read, including the extra pixels needed by blur and the lens. A browser may still decode a complete video frame. The native comparison uses SwiftUI and an offline WebKit build of this SDK. It does not read the device's Liquid Glass settings.
 
 ## Install
 
@@ -83,6 +105,8 @@ npx playwright install chromium
 npm run test:browser
 npm run demo
 npm run build:demo
+npm run build:playground
+npm run test:playground
 ```
 
 The demo imports the built SDK. Rebuild after changing the source. The offline file is written to `example/dist/glass.html`. The motion test compares the Rust and JavaScript lens traces at both 60 and 120 Hz. The browser tests sample the glass canvas after seeking through a two-color video using both video upload paths.

@@ -110,3 +110,145 @@ test("canvas includes the full shadow and grows for a pull in any direction", as
     assert.equal(room(168, {}), 168);
   }
 });
+
+test("live texture reads respect object-fit, scroll, separate controls and filtering", async () => {
+  const { sampledTexels } = await loadMotion();
+  const item = {
+    rect: { x: 20, y: 220, width: 200, height: 100 },
+    source: { x: 100, y: 20, width: 400, height: 200 },
+  };
+  const sample = (boxes, dy = -200) =>
+    sampledTexels(item, -10, dy, boxes, 2, 600, 240);
+  const buttons = [
+    [10, 20, 50, 60],
+    [170, 20, 210, 60],
+  ];
+  assert.deepEqual(sample(buttons, 0), []);
+  assert.deepEqual(sample(buttons), [
+    [99, 19, 182, 102],
+    [418, 19, 501, 102],
+  ]);
+  assert.deepEqual(sample([[0, 0, 300, 400]]), [[99, 19, 501, 221]]);
+  assert.deepEqual(sample([[10, 20, 50, 60]], -220), [[99, 58, 182, 142]]);
+  assert.deepEqual(
+    sampledTexels(
+      { ...item, rect: { ...item.rect, width: 0 } },
+      0,
+      0,
+      buttons,
+      3,
+      600,
+      240,
+    ),
+    [],
+  );
+});
+
+test("the sampling region follows the stretched lens, never the shadow or an off-track pill", async () => {
+  const { readBounds, frostReach, resolveMaterial } = await loadMotion();
+  const body = { ...layout.bar, x: 0, y: 0 };
+  const shape = { alpha: 1, lift: 0, magnify: 1, role: "body", rect: body };
+  const pill = { ...shape, role: "pill", rect: { ...body, x: 500 } };
+  assert.deepEqual(readBounds({ shapes: [shape, pill] }), [-4, -4, 264, 44]);
+  const lens = { ...shape, role: "lens", lift: 1, rect: { ...body, x: -30 } };
+  assert.ok(readBounds({ shapes: [shape, lens] })[0] < -34);
+  assert.equal(frostReach(0), 0);
+  assert.ok(frostReach(10) > 25);
+  const opts = {
+    appearance: "dark",
+    kind: "regular",
+    width: 240,
+    height: 40,
+    tint: null,
+  };
+  const base = resolveMaterial(opts),
+    ios = resolveMaterial({ ...opts, preset: "ios-dark" });
+  assert.ok(ios.shine < base.shine);
+  for (const k of ["pull", "bezel", "falloff", "dispersion", "frost"])
+    assert.equal(base[k], ios[k]);
+});
+
+test("iOS 27 regular glass matches sampled tones across the tint range", async () => {
+  const { resolveMaterial } = await loadMotion();
+  const anchors = {
+    dark: [
+      [32, 123, 146],
+      [32, 116, 121],
+      [32, 76, 83],
+    ],
+    light: [
+      [103, 185, 254],
+      [135, 201, 254],
+      [183, 222, 254],
+    ],
+  };
+  for (const appearance of ["light", "dark"]) {
+    const options = {
+      appearance,
+      preset: "ios-" + appearance,
+      width: 224,
+      height: 128,
+      tint: null,
+    };
+    for (let step = 0; step <= 100; step++) {
+      const amount = step / 100;
+      const face = resolveMaterial({
+        ...options,
+        kind: "regular",
+        tintAmount: amount,
+      });
+      const response = (value) => {
+        const x = Math.min(value / 255, face.gain / (2 * face.curve));
+        return 255 * (face.lift + x * (face.gain - face.curve * x));
+      };
+      if (step % 50 === 0) {
+        assert.deepEqual(
+          [0, 128, 255].map((x) => Math.round(response(x))),
+          anchors[appearance][step / 50],
+        );
+      }
+      for (let x = 1; x <= 255; x++)
+        assert.ok(response(x) >= response(x - 1) - 1e-5);
+    }
+    const clear = { ...options, kind: "clear" };
+    assert.deepEqual(
+      resolveMaterial({ ...clear, tintAmount: 0 }),
+      resolveMaterial({ ...clear, tintAmount: 1 }),
+    );
+    for (const [name, amount] of [
+      ["clear", 0],
+      ["default", 0.5],
+      ["tinted", 1],
+    ]) {
+      const regular = { ...options, kind: "regular" };
+      assert.deepEqual(
+        resolveMaterial({ ...regular, tintAmount: name }),
+        resolveMaterial({ ...regular, tintAmount: amount }),
+      );
+    }
+  }
+});
+
+test("small controls transmit highlights without changing Moerat", async () => {
+  const { resolveMaterial } = await loadMotion();
+  const opts = {
+    kind: "regular",
+    appearance: "dark",
+    width: 44,
+    height: 44,
+    tint: null,
+  };
+  assert.deepEqual(
+    resolveMaterial(opts),
+    resolveMaterial({ ...opts, preset: "moerat" }),
+  );
+  const small = resolveMaterial({ ...opts, preset: "ios-dark" });
+  const large = resolveMaterial({
+    ...opts,
+    preset: "ios-dark",
+    width: 224,
+    height: 128,
+  });
+  assert.ok(small.gain - small.curve > large.gain - large.curve);
+  assert.equal(small.lift, large.lift);
+});

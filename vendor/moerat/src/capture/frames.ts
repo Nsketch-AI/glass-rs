@@ -15,6 +15,7 @@ export const VIEWPORT = 0;
 export const FIXED = 1;
 
 export interface ScrollerState {
+  owner: number;
   readonly id: number;
   readonly el: Element | null;
   parent: number;
@@ -73,6 +74,7 @@ export class Frames {
       id,
       el,
       parent,
+      owner: 0,
       baseX: position.x,
       baseY: position.y,
       zoom,
@@ -143,7 +145,7 @@ export class Frames {
   }
 
   /** The scroller an element creates, made on first sight with the current position as base. */
-  ensureScroller(el: Element, parent: number, zoom: number, clip: number): ScrollerState {
+  ensureScroller(el: Element, parent: number, zoom: number, clip: number, owner = 0): ScrollerState {
     const id = this.scrollerOf.get(el);
     let state = id === undefined ? undefined : this.scrollers.get(id);
     if (!state) {
@@ -155,6 +157,10 @@ export class Frames {
       state.parent = parent;
       this.changedScrollers.add(state.id);
       this.chains.clear();
+    }
+    if (owner !== state.owner) {
+      state.owner = owner;
+      this.changedScrollers.add(state.id);
     }
     state.zoom = zoom;
     state.clip = clip;
@@ -280,7 +286,7 @@ export class Frames {
     const scrollerIds = all ? this.scrollers.keys() : this.changedScrollers.values();
     for (const id of scrollerIds) {
       const state = this.scrollers.get(id);
-      if (state && id !== VIEWPORT) scrollers.push({ id, parent: state.parent });
+      if (state && id !== VIEWPORT) scrollers.push({ id, parent: state.parent, owner: state.owner });
     }
     const clipIds = all ? this.clips.keys() : this.changedClips.values();
     for (const id of clipIds) {

@@ -13,6 +13,7 @@ import type { RadiusSpec } from "../core/geometry.js";
 import type { DragPad, DragPadHandlers } from "./ios/drag-pad.js";
 import type { Telemetry } from "./telemetry.js";
 export interface GlassSceneOptions {
+    readonly preset?: "ios-dark" | "ios-light" | "moerat";
     /** The element whose content glass refracts. Default: `document.body`. */
     readonly root?: HTMLElement;
     /** Default material for surfaces. Default: "regular". */

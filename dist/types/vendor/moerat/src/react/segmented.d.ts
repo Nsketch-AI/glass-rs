@@ -8,6 +8,8 @@ export interface GlassSegmentedProps extends Omit<ComponentPropsWithRef<"div">, 
     onValueChange?: (value: string) => void;
     /** Tabs (`tablist`/`tab`) or a choice (`radiogroup`/`radio`). Default: "tabs". */
     kind?: "tabs" | "radio";
+    /** Keep long category lists inside a fixed glass track. Swipe to reveal more. */
+    scrollable?: boolean;
     disabled?: boolean;
     /**
      * Highlights along the rim that follow the pointer, or the device's tilt where the browser
@@ -40,7 +42,7 @@ export interface GlassSegmentedProps extends Omit<ComponentPropsWithRef<"div">, 
  * into a magnifying lens that can be dragged between segments, stretching the bar at its ends,
  * and settles on the nearest segment. Keyboard: arrows, Home and End move and select.
  */
-export declare function GlassSegmented({ value: valueProp, defaultValue, onValueChange, kind, disabled, specular, material, tint, radius, segmentRadius, labelsInGlass, bleed, floating, appearance, name, ref, children, onPointerDown, onPointerMove, onPointerLeave, onPointerUp, onPointerCancel, onLostPointerCapture, onKeyDown, fold, ...props }: GlassSegmentedProps & {
+export declare function GlassSegmented({ value: valueProp, defaultValue, onValueChange, kind, scrollable, disabled, specular, material, tint, radius, segmentRadius, labelsInGlass: drawLabels, bleed, floating, appearance, name, ref, children, onPointerDown, onPointerMove, onPointerLeave, onPointerUp, onPointerCancel, onLostPointerCapture, onKeyDown, fold, ...props }: GlassSegmentedProps & {
     /** @internal The tab bar's minimize motion, which reshapes the glass while it is set. */
     fold?: RefObject<BarFold | null>;
 }): import("react").JSX.Element;

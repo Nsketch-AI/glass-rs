@@ -1,0 +1,148 @@
+import { test, expect } from "@playwright/test";
+
+test("iOS track stays fixed while the lens moves, including after a horizontal scroll", async ({
+  page,
+}) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/liquid-glass/segmented");
+  const control = page.locator("[data-lg-segmented]");
+  const btn = (name) => page.getByRole("button", { name, exact: true });
+  await expect(control).toHaveAttribute("data-lg-entered", "");
+  await expect(control).toHaveAttribute("data-lg-native-labels", "true");
+  await expect(control).toHaveAttribute("data-lg-backdrop", "true");
+  const { x, y, width, height } = await control.boundingBox();
+  expect(height).toBe(32);
+  await page.mouse.move(x + width / 2, y + 20);
+  await page.mouse.down();
+  await page.mouse.move(x + width * 0.9, y + 20, { steps: 15 });
+  expect(await control.boundingBox()).toEqual({ x, y, width, height });
+  await expect(page.getByRole("radio", { name: "Day" })).toHaveCSS(
+    "color",
+    "rgb(255, 255, 255)",
+  );
+  await page.mouse.up();
+  await expect(page.getByRole("radio", { name: "Month" })).toBeChecked();
+  await btn("Categories").click();
+  await page.getByRole("radio", { name: "Nsketch" }).press("End");
+  const last = page.getByRole("radio", { name: "Baby" });
+  await expect(last).toBeChecked();
+  await expect(last).toBeInViewport({ ratio: 0.95 });
+  await expect(control).not.toHaveAttribute("data-lg-labels", "");
+  await btn("Moerat").click();
+  await expect(control).not.toHaveAttribute("data-lg-backdrop", "true");
+  await btn("iOS dark").click();
+  await btn("Code").click();
+  await expect(page.locator("pre")).toContainText('preset="ios-dark"');
+  await expect(page.locator("pre")).toContainText("scrollable");
+  expect(errors).toEqual([]);
+});
+
+test("catalog opens all components and their code", async ({ page }) => {
+  await page.setViewportSize({ width: 1190, height: 880 });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/liquid-glass/segmented");
+  const links = page.locator("aside nav a");
+  await expect(links).toHaveCount(19);
+  for (const link of await links.all()) {
+    const heading = await link.innerText();
+    await link.click();
+    await expect(page.locator("h1")).toHaveText(heading);
+    await expect(page.locator(".stage")).toBeVisible();
+    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await expect(page.locator("pre")).toContainText("Glass");
+  }
+  expect(errors).toEqual([]);
+});
+
+test("videos outside the glass stop sending frames and resume on scroll", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.live = new Map();
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (m, ...args) {
+      if (m.type === "display")
+        for (const b of m.patch.bitmaps)
+          if (b.live) window.live.set(b.id, (window.live.get(b.id) || 0) + 1);
+      return post.call(this, m, ...args);
+    };
+  });
+  await page.goto("/liquid-glass/segmented?feed=grid");
+  const feed = page.locator(".clip-grid");
+  test.skip(!(await feed.count()), "Optional grid clips are not installed");
+  await expect(feed.locator("video")).toHaveCount(8);
+  const ids = () => page.evaluate(() => [...window.live.keys()]);
+  await expect.poll(async () => (await ids()).length).toBeGreaterThanOrEqual(2);
+  const first = await ids();
+  expect(first.length).toBeLessThan(8);
+  await feed.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect
+    .poll(async () => (await ids()).length)
+    .toBeGreaterThan(first.length);
+  const rates = () =>
+    page.evaluate((first) => first.map((id) => window.live.get(id)), first);
+  await page.waitForTimeout(300);
+  const before = await rates();
+  await page.waitForTimeout(400);
+  expect(await rates()).toEqual(before);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect
+    .poll(() =>
+      feed.evaluate((el) =>
+        [...el.querySelectorAll("video")].every((v) => v.paused),
+      ),
+    )
+    .toBe(true);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect
+    .poll(() =>
+      feed.evaluate((el) =>
+        [...el.querySelectorAll("video")].some((v) => !v.paused),
+      ),
+    )
+    .toBe(true);
+});
+
+test("iOS light, glass tint and color tint are independent and exportable", async ({
+  page,
+}) => {
+  await page.goto("/liquid-glass/segmented?style=light&tint=tinted");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const bar = page.locator("[data-lg-segmented]");
+  await expect(bar).toHaveAttribute("data-lg-entered", "");
+  await expect(bar).toHaveAttribute("data-lg-ios", "light");
+  await expect(page.getByRole("radio", { name: "Week" })).toHaveCSS(
+    "color",
+    "rgb(0, 0, 0)",
+  );
+  const slider = page.getByRole("slider", { name: "Glass tint" });
+  await expect(slider).toHaveValue("100");
+  const track = () =>
+    bar.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const strong = await track();
+  await slider.fill("25");
+  await expect.poll(track).not.toEqual(strong);
+  await button("Color #0a84ff").click();
+  await expect(bar).toHaveAttribute("data-lg-backdrop", "true");
+  await expect(bar).toHaveCSS("background-image", /gradient/);
+  await button("Code").click();
+  await expect(page.locator("pre")).toContainText(
+    'preset="ios-light" tintAmount={0.25}',
+  );
+  await expect(page.locator("pre")).toContainText("#0a84ff40");
+  await button("Preview").click();
+  await button("Default").click();
+  await expect(slider).toHaveValue("50");
+  await page
+    .getByRole("group", { name: "Material", exact: true })
+    .getByRole("button", { name: "Clear", exact: true })
+    .click();
+  await expect(slider).toHaveCount(0);
+  await expect(bar).not.toHaveAttribute("data-lg-backdrop", "true");
+  await button("Moerat").click();
+  await expect(bar).not.toHaveAttribute("data-lg-ios", "light");
+});

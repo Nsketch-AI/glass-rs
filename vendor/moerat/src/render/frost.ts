@@ -18,6 +18,7 @@ import {
   type Box,
   type Region,
 } from "./rect";
+import { frostCell, frostTaps, MAX_TAPS } from "./read-bounds";
 import blurFragment from "./shaders/frost-blur.frag.glsl?raw";
 import downFragment from "./shaders/frost-down.frag.glsl?raw";
 import fullscreenVertex from "./shaders/fullscreen.vert.glsl?raw";
@@ -28,42 +29,11 @@ import fullscreenVertex from "./shaders/fullscreen.vert.glsl?raw";
  * detail), then a separable Gaussian of the frost's full sigma over the cells, read
  * bilinearly by the glass. The cells are a quarter of the sigma or less, so the Gaussian
  * spans several of them and no cell shows. It stays valid until its backdrop changes, so glass
- * gliding over a still page reuses it, and a margin around what was needed lets small moves
- * reuse it too.
+ * gliding over a still page reuses it.
  */
 
-/** Extra CSS px frosted around what glass needs, so small moves don't recompute. */
-const MARGIN = 64;
-/** Largest cell, CSS px; the downsample reads up to 8 × 8 bilinear taps per cell. */
-const MAX_CELL = 4;
-/** Cells per sigma, at least: the Gaussian spans 2.5 cells per sigma at the largest cell. */
-const CELLS_PER_SIGMA = 2.5;
-/** Most taps to either side of the separable Gaussian (the shader's loop bound). */
-const MAX_TAPS = 16;
 
-/**
- * The cell size, CSS px, for a frost of `sigma`. A frost too wide for the Gaussian's taps at the
- * largest cell takes larger cells, so the taps still span 2.5
- * sigma to either side.
- */
-export function frostCell(sigma: number): number {
-  const cell = Math.min(MAX_CELL, Math.max(1, sigma / CELLS_PER_SIGMA));
-  return Math.max(cell, (2.5 * sigma) / MAX_TAPS);
-}
 
-export function frostTaps(sigma: number): number {
-  return Math.min(MAX_TAPS, Math.ceil((2.5 * sigma) / frostCell(sigma)));
-}
-
-/**
- * Extra CSS px the backdrop must be painted past a glass read so every cell of the read can
- * blur inside `safeCells` without touching unpainted pixels, even at fractional positions.
- */
-export function frostReach(sigma: number): number {
-  if (sigma <= 0) return 0;
-  const cell = frostCell(sigma);
-  return (frostTaps(sigma) + 2) * cell + 2;
-}
 
 export interface FrostSource {
   readonly target: Target;
@@ -227,7 +197,7 @@ export class FrostCache {
   }
 
   /**
-   * Blur what `need` and the margin around it ask that the entry doesn't hold yet: only the
+   * Blur what `need` asks that the entry doesn't hold yet: only the
    * strips glass moved into, not the whole box again.
    */
   private fill(
@@ -236,7 +206,7 @@ export class FrostCache {
     need: Box,
     viewport: { width: number; height: number },
   ): void {
-    const region = intersect(expand(need, MARGIN), [0, 0, viewport.width, viewport.height]);
+    const region = intersect(need, [0, 0, viewport.width, viewport.height]);
     if (isEmpty(region)) return;
     const wanted = intersect(
       toCells(region, entry.cell, entry),
