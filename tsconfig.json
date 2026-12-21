@@ -8,5 +8,8 @@
     "outDir": "dist",
     "skipLibCheck": true
   },
-  "include": ["react/*.ts", "react/*.tsx"]
+  "include": [
+    "react/index.tsx",
+    "react/kernel.d.ts"
+  ]
 }

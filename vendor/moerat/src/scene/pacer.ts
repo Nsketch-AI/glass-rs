@@ -7,8 +7,8 @@
  * the worker's placeholder canvases can present at 120 (`desynchronized`). So the loop runs on
  * MessageChannel + setTimeout instead, phase-locked to an empty rAF loop: rAF timestamps give
  * the display's vsync phase, and ticks are scheduled on a grid of two samples per 120 Hz frame
- * (every 4.17 ms) from that phase, 1 ms early. A tick draws only if 6.25 ms have passed since the
- * last frame (three quarters of a 120 Hz frame, so jitter never skips one), and only while at
+ * (every 4.17 ms) from that phase, 1 ms early. A tick draws only if 5.75 ms have passed since the
+ * last frame (allowing for timer quantisation), and only while at
  * most two frames are in flight (posted − presented), so the worker never queues stale frames.
  * The empty rAF loop also paces the boost that keeps ProMotion at 120 Hz.
  *
@@ -35,8 +35,8 @@ export const loop = {
   stepCapFrames: 12,
 } as const;
 
-/** 1000 / 120 − (1000 / 120 / 2) / 2 = 6.25 ms. */
-export const minFrameMs = 1000 / loop.displayHz - 1000 / loop.displayHz / loop.samplesPerFrame / 2;
+/** Leave 0.5 ms for clock rounding on top of the half-sample tolerance. */
+export const minFrameMs = 1000 / loop.displayHz - 500 / loop.displayHz / loop.samplesPerFrame - 0.5;
 
 /** Time between samples on the iOS grid: 4.17 ms. */
 const sampleMs = 1000 / loop.displayHz / loop.samplesPerFrame;

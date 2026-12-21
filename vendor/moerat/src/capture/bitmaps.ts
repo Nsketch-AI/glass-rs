@@ -1,3 +1,4 @@
+import { type FrameSource, widthOf, heightOf } from "../frame-source";
 /**
  * Every bitmap the capture sends: text runs, icons, images, gradients and live frames. Bitmaps
  * are shared by a content key and reference-counted by the items drawing them. When the last
@@ -28,7 +29,7 @@ export class BitmapStore {
   private readonly drawn = new WeakSet<Resource>();
   private idlePixels = 0;
   private nextId = 1;
-  private uploads = new Map<number, ImageBitmap>();
+  private uploads = new Map<number, FrameSource>();
   private releases: number[] = [];
   /** Bitmap ids the worker has received. */
   private readonly sent = new Set<number>();
@@ -110,22 +111,22 @@ export class BitmapStore {
   }
 
   /** Replace an owned resource's bitmap (a new video frame). */
-  replace(resource: Resource, image: ImageBitmap): void {
+  replace(resource: Resource, image: FrameSource): void {
     if (this.disposed) {
       image.close();
       return;
     }
     const wasReady = resource.state === "ready";
-    const resized = resource.width !== image.width || resource.height !== image.height;
+    const resized = resource.width !== widthOf(image) || resource.height !== heightOf(image);
     this.ready(resource, image);
     if (resized && wasReady) resource.generation += 1;
     if (!wasReady || resized) this.onReady(resource);
   }
 
-  private ready(resource: Resource, image: ImageBitmap): void {
+  private ready(resource: Resource, image: FrameSource): void {
     resource.state = "ready";
-    resource.width = image.width;
-    resource.height = image.height;
+    resource.width = widthOf(image);
+    resource.height = heightOf(image);
     const previous = this.uploads.get(resource.bitmap);
     if (previous && previous !== image) previous.close();
     this.uploads.set(resource.bitmap, image);
@@ -192,11 +193,11 @@ export class BitmapStore {
   }
 
   /** Everything queued for the next patch. */
-  take(): { bitmaps: BitmapUpload[]; transfer: ImageBitmap[]; releases: number[] } {
+  take(): { bitmaps: BitmapUpload[]; transfer: FrameSource[]; releases: number[] } {
     const bitmaps: BitmapUpload[] = [];
-    const transfer: ImageBitmap[] = [];
+    const transfer: FrameSource[] = [];
     for (const [id, image] of this.uploads) {
-      bitmaps.push({ id, image, snapshot: isSnapshot(image) });
+      bitmaps.push({ id, image, snapshot: "width" in image && isSnapshot(image) });
       transfer.push(image);
       this.sent.add(id);
     }

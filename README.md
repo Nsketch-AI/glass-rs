@@ -1,82 +1,78 @@
 # nSketch Glass
 
-Glass controls for React 19 over moving video. Drag the segmented selector to lift and stretch the lens. Rust computes the motion and the highlights around the rim. Safari can composite the video underneath without sending a copy of every frame to a second renderer.
+React 19 glass controls with live video refraction. This SDK uses [Moerat Liquid Glass at ffc394c](https://github.com/unzoid/liquid-glass/tree/ffc394cc439af27c62523b3c47a83714b87488f1) for the visuals, controls and gesture handling. Rust compiled to WebAssembly evaluates the springs and drag stretch. A WebGL2 worker draws the glass using Moerat's original shaders.
 
-[Download the interactive playground](https://github.com/Nsketch-AI/glass-rs/releases/download/v0.1.0/glass.html) · [Rendering notes](#rendering) · [Development](#development)
+[Download the interactive playground](https://github.com/Nsketch-AI/glass-rs/releases/download/v0.2.0/glass.html) · [React component reference](vendor/moerat/README.md) · [Performance](#performance)
 
-Open the downloaded HTML in a modern browser. Choose **Try a video** to preview a local file. Everything runs on the device.
+Open the downloaded HTML in a browser and choose **Try a video**. Drag the selector across the moving image. Your video stays on the device.
 
 ## Install
 
-The GitHub tag includes the built JavaScript, TypeScript declarations and embedded WebAssembly. Consumers only need React and React DOM 19.
+The tag includes JavaScript, TypeScript declarations, an inline worker and embedded WASM. Use React and React DOM 19.
 
 ```sh
-npm install github:Nsketch-AI/glass-rs#v0.1.0
+npm install github:Nsketch-AI/glass-rs#v0.2.0
 ```
 
 ```tsx
 "use client"
-import { useState } from "react"
-import { GlassSegmented } from "@nsketch-ai/glass"
-import "@nsketch-ai/glass/style.css"
+import { GlassScene, GlassVideo, GlassSegmented, GlassSegmentedItem } from "@nsketch-ai/glass"
 
-const items = ["Day", "Week", "Month"].map(label => ({ label, value: label }))
-
-export function PeriodPicker() {
-  const [period, setPeriod] = useState("Week")
+export function ClipPicker() {
   return (
-    <GlassSegmented
-      aria-label="Period"
-      items={items}
-      value={period}
-      onValueChange={setPeriod}
-      material="regular"
-      floating
-    />
+    <GlassScene style={{ position: "relative", display: "grid", placeItems: "center" }}>
+      <GlassVideo
+        muted loop playsInline autoPlay src="/clip.mp4"
+        style={{ gridArea: "1 / 1", width: "100%" }}
+      />
+      <GlassSegmented
+        style={{ gridArea: "1 / 1", width: 260, height: 40 }}
+        floating kind="radio" aria-label="Library" defaultValue="videos"
+      >
+        <GlassSegmentedItem value="images">Images</GlassSegmentedItem>
+        <GlassSegmentedItem value="videos">Videos</GlassSegmentedItem>
+        <GlassSegmentedItem value="saved">Saved</GlassSegmentedItem>
+      </GlassSegmented>
+    </GlassScene>
   )
 }
 ```
 
-## Controls
+Put the content and controls in the same `GlassScene`. The scene inserts the styles. Use `value` and `onValueChange` to control the selection, or pass an array of `{ value, label }` as `items` for a floating radio group. The full React controls are available from both `@nsketch-ai/glass` and `@nsketch-ai/glass/react`. Use these imports in the linked Moerat examples.
 
-| Export | Usage |
-| --- | --- |
-| GlassSegmented | A single-choice radio group with equal-width segments. Use unique string values and short labels. Pass value with onValueChange or defaultValue. Supports disabled, className, style, floating, and regular or clear material. |
-| GlassSurface | A div with a frosted or clear background. Set radius in CSS pixels (default 24). |
-| GlassButton | A button with a capsule rim. Defaults to type="button". |
-| GlassSwitch | A native checkbox styled as a switch. Pass checked or defaultChecked and onChange. |
-| GlassSlider | A native range input with a configurable accent. Pass min, max, step and value or defaultValue. |
+### Live video
 
-Give inputs an associated label. The selector supports touch, mouse, arrow keys, Home and End. It lays out left to right. Label magnification uses a second, aria-hidden text layer. The **example** folder shows all five controls together.
+- `GlassVideo` forwards native video props and its ref. It registers and unregisters the video with its scene automatically. For your own video element, call `scene.addSource(video)` and invoke its returned cleanup on unmount. Register each video once.
+- Serve readable video from the same origin or use `crossOrigin="anonymous"` with an appropriate CORS response. The browser must allow access to decoded frames.
+- On supported browsers, the SDK transfers decoded `VideoFrame` objects into the renderer for texture uploads as new frames arrive. It avoids creating a resized bitmap for every frame. The original bitmap path handles unsupported formats, rotated frames, large downscales and frames over 2048 px on either axis. Its performance can differ substantially.
+- The live renderer needs a worker, WebGL2 and OffscreenCanvas. Controls retain Moerat's fallback when the renderer is unavailable. Motion starts with the original JavaScript equations while WASM loads. Call `await preloadGlass()` to warm up Rust and check availability. A false return keeps JavaScript motion active. `preloadGlassEngine()` separately warms the rendering engine.
 
-Customize with CSS properties on a parent. Check contrast over the brightest and darkest frames in your video.
+### Upgrading from 0.1
 
-```css
-.player {
-  --ng-color: white;
-  --ng-accent: #76d8ff;
-  --ng-tint: rgb(19 24 33 / 38%);
-  --ng-selection: #172131d9;
-  --ng-lifted: #273749ec;
-  --ng-focus: #60dfff;
-  --ng-on: #26b977;
-}
-```
+The default export path now uses Moerat's React API. Wrap the controls in a scene and use `GlassVideo` for moving backgrounds. Switches use `onCheckedChange` and sliders use `onValueChange`. To keep the previous CSS backdrop controls, import them from `@nsketch-ai/glass/lite` with `@nsketch-ai/glass/style.css`.
 
-## Rendering
+## Performance
 
-- The Rust core evaluates damped springs, velocity stretch and rounded-rectangle rim lighting. A canvas holds the transparent highlight texture. Large surfaces skip it above 2048 pixels per axis or 1,048,576 pixels in total.
-- The React layer handles input, semantics and layout. It writes transforms directly while the spring moves, then stops scheduling animation frames. The switch and slider use browser controls and CSS.
-- The browser blurs and saturates the live backdrop. The lens magnifies its labels. This version does **not** refract individual video pixels, simulate pointer-driven reflections, or duplicate the complete Moerat component set.
-- WebAssembly initializes asynchronously after mount. Call `await preloadGlass()` to warm it early. A false result indicates that the CSS fallback is active. Motion snaps when WASM is unavailable or reduced motion is requested.
+The iOS scheduler targets 120 updates per second with at most two frames in flight. Other browsers use requestAnimationFrame. Each video keeps its own playback rate. The glass continues to move between decoded frames.
 
-### Why this design
+Safari 26.5 on an iPhone 17 Pro **simulator** running on an M4 Pro, 402 × 714 CSS pixels at 3×. Medians of three alternating 6.4-second trials per configuration. Both renderers used live 472 × 840 H.264 clips at 24 fps and scripted drags across the same 260 × 40 floating control.
 
-In a Safari 26.5 iPhone 17 Pro **simulator** on an M4 Pro, a 260 × 40 px segmented control over four playing 472 × 840 H.264 clips at 24 fps reached a median 59.85 page animation callbacks/s across three 6.4-second trials. Each trial followed playback warmup and two scripted pointer sweeps. The median p95 interval was 17 ms. The same scene with video alone reached 59.85 callbacks/s. This measures page callback pacing, not displayed frames, physical touch latency, energy or ProMotion performance. It does not isolate Rust speed from the rendering strategy.
+| Renderer | Playing clips | Page callbacks/s | Worker draws/s | Page p95 | Worker p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Moerat ffc394c | 1 | 48.75 | 77.81 | 34 ms | 15 ms |
+| nSketch 0.2 | 1 | 60.00 | 120.00 | 17 ms | 11 ms |
+| Moerat ffc394c | 4 | 21.23 | 14.52 | 117 ms | 214 ms |
+| nSketch 0.2 | 4 | 60.00 | 117.50 | 17 ms | 12 ms |
+
+The three short nSketch trials with four clips ranged from 105.47 to 119.38 worker draws/s. One trial had an 86 ms page gap. Safari reported zero dropped video frames across the six short nSketch trials.
+
+Across three additional 30-second runs with four videos, the SDK delivered a median 116.2 worker draws/s (range 116.2–119.3) and 60 page callbacks/s. Safari reported 4 dropped video frames across the four streams over those 90 seconds.
+
+Worker rates count draw acknowledgements before display. Page rates count requestAnimationFrame callbacks. These results compare the entire video and rendering pipeline. They do not isolate Rust performance or establish a locked 120 Hz display rate, touch latency, battery use or sustained device performance.
 
 ## Development
 
-Use Node 22.13+ or 24, npm and stable Rust. The demo runs from the checked-in build. Rebuild after changing Rust or the React adapter.
+Use Node 22.13+ or 24, npm and stable Rust.
 
 ```sh
 npm ci
@@ -89,8 +85,8 @@ npm run demo
 npm run build:demo
 ```
 
-The standalone demo is written to `example/dist/glass.html`. The build embeds the compiled kernel inside the package so a consuming app needs no WASM loader, worker configuration or asset URL.
+The demo imports the built SDK. Rebuild after changing the source. The offline file is written to `example/dist/glass.html`. The motion test compares the Rust and JavaScript lens traces at both 60 and 120 Hz. The browser tests sample the glass canvas after seeking through a two-color video using both video upload paths.
 
 ## Credits
 
-The interaction is inspired by [Moerat Liquid Glass](https://github.com/unzoid/liquid-glass) and [Glisse](https://github.com/0kzh/glisse). This repository contains an independent Rust and React implementation. Released under the [MIT license](LICENSE).
+[Moerat Liquid Glass](https://github.com/unzoid/liquid-glass) by Glass HQ and unzoid provides the renderer, React controls, styles, shaders and motion equations. Its [MIT license](vendor/moerat/LICENSE) is included. The original lightweight controls also drew inspiration from [Glisse](https://github.com/0kzh/glisse). nSketch Glass is [MIT licensed](LICENSE).

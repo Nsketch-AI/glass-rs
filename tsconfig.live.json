@@ -1,0 +1,11 @@
+{
+  "extends": "./vendor/moerat/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": ".",
+    "outDir": "dist/types"
+  },
+  "include": ["react/live.tsx", "react/dom.d.ts", "vendor/moerat/src/assets.d.ts"]
+}

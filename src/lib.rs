@@ -1,5 +1,6 @@
-//! Compositor-friendly liquid glass. Positions are measured in segment widths.
+//! Live glass uses the Moerat motion equations in motion.rs. The functions below support the lite entry.
 //! Each WebAssembly instance owns a small scratch buffer. Copy before the next call.
+mod motion;
 use std::cell::RefCell;
 
 thread_local! {

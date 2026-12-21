@@ -1,3 +1,4 @@
+import { type FrameSource, widthOf, heightOf } from "../frame-source";
 import { type GL, compileProgram, setSampling } from "./gl";
 
 /**
@@ -49,7 +50,7 @@ export interface Placement {
 }
 
 interface Entry {
-  image: ImageBitmap;
+  image: FrameSource;
   placement: Placement | null;
   snapshot: boolean;
 }
@@ -108,14 +109,14 @@ export class Atlas {
   }
 
   /** Add or replace a bitmap. A replacement of the same size is written in place (video frames). */
-  put(id: number, image: ImageBitmap, snapshot = false): void {
+  put(id: number, image: FrameSource, snapshot = false): void {
     const existing = this.entries.get(id);
     if (existing) {
       const place = existing.placement;
       if (existing.image !== image) existing.image.close();
       existing.image = image;
       existing.snapshot = snapshot;
-      if (place && place.width === image.width && place.height === image.height) {
+      if (place && place.width === widthOf(image) && place.height === heightOf(image)) {
         this.upload(place, image, snapshot);
         return;
       }
@@ -191,9 +192,9 @@ export class Atlas {
     this.entries.clear();
   }
 
-  private place(id: number, image: ImageBitmap, snapshot: boolean): Placement | null {
-    const width = image.width;
-    const height = image.height;
+  private place(id: number, image: FrameSource, snapshot: boolean): Placement | null {
+    const width = widthOf(image);
+    const height = heightOf(image);
     if (width === 0 || height === 0) return null;
     let placed = this.allocate(width, height);
     if (!placed && this.dead > 0) {
@@ -296,10 +297,10 @@ export class Atlas {
     this.generation += 1;
     const order = [...this.entries]
       .filter(([id]) => id !== skip)
-      .sort(([, a], [, b]) => b.image.height - a.image.height);
+      .sort(([, a], [, b]) => heightOf(b.image) - heightOf(a.image));
     for (const [id, entry] of order) {
       entry.placement = null;
-      const placed = this.allocate(entry.image.width, entry.image.height);
+      const placed = this.allocate(widthOf(entry.image), heightOf(entry.image));
       if (!placed) {
         this.dropped.add(id);
         continue;
@@ -312,7 +313,7 @@ export class Atlas {
     if (skipped) skipped.placement = null;
   }
 
-  private upload(place: Placement, image: ImageBitmap, snapshot: boolean): void {
+  private upload(place: Placement, image: FrameSource, snapshot: boolean): void {
     const gl = this.gl;
     const page = this.pages[place.page];
     if (!page) return;
@@ -418,7 +419,7 @@ export class Atlas {
    * Runs between frames (display patches, a restore), and every render pass sets the target,
    * program, viewport, scissor and blending it uses, so none of it is put back.
    */
-  private premultiplied(target: WebGLTexture, place: Placement, image: ImageBitmap): void {
+  private premultiplied(target: WebGLTexture, place: Placement, image: FrameSource): void {
     const gl = this.gl;
     if (!this.premultiplier) {
       const program = compileProgram(gl, "premultiply", PREMULTIPLY_VERTEX, PREMULTIPLY_FRAGMENT);

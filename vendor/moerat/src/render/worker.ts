@@ -10,14 +10,14 @@ import { Renderer, type Timings } from "./renderer";
 /**
  * The render worker. It owns one WebGL2 context on its own OffscreenCanvas and the placeholder
  * canvas of every glass surface. It never schedules work of its own: a `frame` message draws
- * (at most every 6.25 ms, so two frames per 120 Hz refresh never queue up), everything else
+ * (paced on the page, with a second guard here for bunched messages), everything else
  * only updates state. Between messages it is idle.
  */
 
 const scope = globalThis as unknown as DedicatedWorkerGlobalScope;
 
-/** Slightly under a 120 Hz period, so timing jitter never makes the worker skip a refresh. */
-const MIN_GAP_MS = 6.25;
+/** The page sets the 120 Hz cadence. Leave room for worker delivery jitter after a video upload. */
+const MIN_GAP_MS = 4.5;
 const TELEMETRY_EVERY_MS = 250;
 /** How often startup asks whether its shaders have linked, where it can without waiting. */
 const START_POLL_MS = 2;
@@ -362,6 +362,11 @@ function handle(message: PageMessage): void {
       lastReadings.delete(message.surface);
       return;
     case "display":
+      if (telemetry && renderer) {
+        for (const { image } of message.patch.bitmaps) {
+          if ("displayWidth" in image) count("worker.video", 0);
+        }
+      }
       if (renderer) renderer.display(message.patch);
       else for (const upload of message.patch.bitmaps) upload.image.close();
       return;

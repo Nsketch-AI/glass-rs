@@ -57,6 +57,8 @@ export const TelemetryCounter = {
   inputUnique: "input.unique",
   /** A frame the worker presented. */
   workerPresent: "worker.present",
+  /** Decoded video frames delivered to the worker for atlas upload. */
+  workerVideo: "worker.video",
   /** Repainting the display list into the scene texture (ms). */
   workerUnderlay: "worker.underlay",
   /** Downsample and blur (ms). */

@@ -1,3 +1,4 @@
+import { decodedFrame, widthOf, heightOf } from "../frame-source";
 /**
  * Live sources: canvas and video elements whose frames are fed to the worker as they change.
  *
@@ -77,7 +78,9 @@ export class Sources {
         return;
       const size = binding.size ?? natural;
       binding.busy = true;
-      bitmapOf(element, size.width, size.height).then(
+      const frame = video ? decodedFrame(video, size) : null;
+      const capture = frame ? Promise.resolve(frame) : bitmapOf(element, size.width, size.height);
+      capture.then(
         (image) => {
           binding.busy = false;
           if (!image) return;
@@ -87,7 +90,7 @@ export class Sources {
           }
           const resized =
             resource.state === "ready" &&
-            (resource.width !== image.width || resource.height !== image.height);
+            (resource.width !== widthOf(image) || resource.height !== heightOf(image));
           const first = resource.state !== "ready";
           this.store.replace(resource, image);
           if (resized || first) this.invalidate(element);

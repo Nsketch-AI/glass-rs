@@ -45,6 +45,7 @@ import { createBoost } from "./ios/boost";
 import { hasGestureEvents, isAppleTouchDevice } from "./ios/detect";
 import { createDragPad } from "./ios/drag-pad";
 import type { DragPad, DragPadHandlers } from "./ios/drag-pad";
+import { initialLensRoom, lensCanvasRoom } from "./lens-room";
 import { createPacer } from "./pacer";
 import { rankSurfaces, transformOnlyChange } from "./stacking";
 import { freshClass, injectStyles } from "./styles";
@@ -331,6 +332,8 @@ interface SurfaceRecord {
   };
   /** How far the surface draws past its border box: shadow, overhanging shapes. */
   reach: number;
+  /** Grow the compact canvas only if a pull exceeds the spare space. */
+  lensRoom?: number;
   /** The reach per side, trimmed where it would make the page scroll further. */
   bleed: Bleed;
   /** The bleed the canvas was last placed with: its box may reach the viewport with it. */
@@ -1748,7 +1751,20 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           };
         surfaceMaterial = specular.material;
       }
-      const reach = record.reach;
+      let reach = record.reach;
+      // Integer DPR keeps the canvas origin on the same device-pixel grid.
+      if (
+        reach > initialLensRoom &&
+        record.options.bleed === null &&
+        !record.options.steady &&
+        Number.isInteger(viewport.dpr) &&
+        record.element.hasAttribute("data-lg-segmented")
+      ) {
+        record.lensRoom = lensCanvasRoom(
+          reach, record.lensRoom, record.size, shapesOf(record), surfaceMaterial.shadow,
+        );
+        reach = Math.min(reach, record.lensRoom);
+      }
       const scaleX = record.size.width > 0 ? record.screen.width / record.size.width : 1;
       const scaleY = record.size.height > 0 ? record.screen.height / record.size.height : 1;
       let right = reach;

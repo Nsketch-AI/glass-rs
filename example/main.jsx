@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  GlassScene,
+  GlassVideo,
   GlassSegmented,
   GlassSlider,
   GlassButton,
   GlassSurface,
   GlassSwitch,
   preloadGlass,
-} from "../dist/index.js";
-import "../react/style.css";
+} from "../dist/live/index.js";
+
 import "./style.css";
 
 const items = ["Dawn", "Dusk", "Night"].map((label) => ({
@@ -83,14 +85,14 @@ const MemoHorizon = React.memo(Horizon);
 function App() {
   const [period, setPeriod] = useState("Dusk");
   const [clear, setClear] = useState(false);
-  const [tint, setTint] = useState(38);
-  const [floating, setFloating] = useState(true);
+  const [tint, setTint] = useState(50);
+  const [floating, setFloating] = useState(false);
   const [file, setFile] = useState(null);
   const [video, setVideo] = useState("");
   const [engine, setEngine] = useState("Loading");
   const [error, setError] = useState("");
   useEffect(() => {
-    preloadGlass().then((ok) => setEngine(ok ? "Rust / WASM" : "CSS fallback"));
+    preloadGlass().then((ok) => setEngine(ok ? "Rust / WASM" : "JS motion"));
   }, []);
   useEffect(() => {
     if (!file) {
@@ -106,15 +108,12 @@ function App() {
     <main>
       <header>
         <b>nSketch AI</b>
-        <span>Glass &nbsp; / &nbsp; 0.1</span>
+        <span>Glass &nbsp; / &nbsp; 0.2</span>
         <a href="https://github.com/Nsketch-AI/glass-rs">GitHub ↗</a>
       </header>
-      <section
-        className="scene"
-        style={{ "--ng-tint": "rgba(19,24,33," + tint / 100 + ")" }}
-      >
+      <GlassScene className="scene" tintAmount={tint / 100} appearance="dark">
         {video ? (
-          <video
+          <GlassVideo
             src={video}
             muted
             playsInline
@@ -141,29 +140,32 @@ function App() {
         />
         <div className="tools">
           <GlassSurface className="sample" material={material} radius={22}>
-            <label>
+            <div className="setting">
               Clear
               <GlassSwitch
                 checked={clear}
-                onChange={(e) => setClear(e.target.checked)}
+                aria-label="Clear"
+                onCheckedChange={setClear}
               />
-            </label>
-            <label>
+            </div>
+            <div className="setting">
               Float
               <GlassSwitch
                 checked={floating}
-                onChange={(e) => setFloating(e.target.checked)}
+                aria-label="Float"
+                onCheckedChange={setFloating}
               />
-            </label>
-            <label>
+            </div>
+            <div className="setting">
               Tint
               <GlassSlider
-                min="5"
-                max="75"
+                min={0}
+                max={100}
                 value={tint}
-                onChange={(e) => setTint(+e.target.value)}
+                aria-label="Tint"
+                onValueChange={setTint}
               />
-            </label>
+            </div>
           </GlassSurface>
           <input
             hidden
@@ -184,7 +186,7 @@ function App() {
             {file ? "Restore landscape" : "＋ Try a video"}
           </GlassButton>
         </div>
-      </section>
+      </GlassScene>
       {error && <p role="alert">{error}</p>}
       <article>
         <div>
@@ -198,16 +200,18 @@ function App() {
       </article>
       <details>
         <summary>Use in React</summary>
-        <pre>{`npm install github:Nsketch-AI/glass-rs#v0.1.0
+        <pre>{`npm install github:Nsketch-AI/glass-rs#v0.2.0
 
-import { GlassSegmented } from '@nsketch-ai/glass'
-import '@nsketch-ai/glass/style.css'
+import { GlassScene, GlassVideo, GlassSegmented } from '@nsketch-ai/glass'
 
-<GlassSegmented
-  aria-label="Time of day"
-  items={['Dawn','Dusk','Night'].map(label => ({ label, value: label }))}
-  defaultValue="Dusk"
-/>`}</pre>
+<GlassScene style={{position:'relative', display:'grid', placeItems:'center'}}>
+  <GlassVideo muted loop playsInline autoPlay src="/clip.mp4" style={{gridArea:'1 / 1', width:'100%'}} />
+  <GlassSegmented style={{gridArea:'1 / 1'}} floating
+    aria-label="Time of day"
+    items={['Dawn','Dusk','Night'].map(label => ({ label, value: label }))}
+    defaultValue="Dusk"
+  />
+</GlassScene>`}</pre>
       </details>
     </main>
   );

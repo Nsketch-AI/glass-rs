@@ -1,3 +1,4 @@
+import { stretch } from "../../../../react/motion";
 import { clamp } from "../core/geometry";
 import { stepRate } from "../core/spring";
 import type { DeformParams } from "./constants";
@@ -16,16 +17,21 @@ export const createDeform = (): Deform => ({ stretch: 0, rate: 0, pace: 0 });
  */
 export function stepDeform(state: Deform, speed: number, params: DeformParams, dt: number): void {
   if (dt <= 0) return;
-  const pace = Math.min(1, Math.abs(speed) / params.fastAt);
-  const kick = params.jolt * Math.min(0, pace - state.pace);
-  const next = stepRate(state.stretch, state.rate + kick, pace * params.fastest, params.spring, dt);
+  const next = stretch(state, speed, params, dt) ?? deformJS(state, speed, params, dt);
   state.stretch = clamp(next.value, params.narrowest, params.widest);
   state.rate = next.rate;
-  state.pace = pace;
-  if (pace === 0 && !deformMoving(state)) {
+  state.pace = next.pace;
+  if (next.pace === 0 && !deformMoving(state)) {
     state.rate = 0;
     state.stretch = 0;
   }
+}
+
+function deformJS(state: Deform, speed: number, params: DeformParams, dt: number) {
+  const pace = Math.min(1, Math.abs(speed) / params.fastAt);
+  const kick = params.jolt * Math.min(0, pace - state.pace);
+  const next = stepRate(state.stretch, state.rate + kick, pace * params.fastest, params.spring, dt);
+  return { ...next, pace };
 }
 
 export const deformMoving = (state: Deform): boolean =>

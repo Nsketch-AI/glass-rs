@@ -1,3 +1,4 @@
+import type { FrameSource } from "./frame-source";
 /**
  * Everything the page and the render worker say to each other. The page owns the DOM: it
  * captures what is drawn into a display list, measures glass surfaces and drives motion. The
@@ -107,7 +108,7 @@ export type Item = BoxItem | BitmapItem;
 
 export interface BitmapUpload {
   readonly id: number;
-  readonly image: ImageBitmap;
+  readonly image: FrameSource;
   /** Taken from a 2D canvas: some engines upload these with straight alpha. */
   readonly snapshot: boolean;
 }

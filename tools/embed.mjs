@@ -6,3 +6,4 @@ writeFileSync(
   "dist/kernel.js",
   'export default "' + bytes.toString("base64") + '"\n',
 );
+writeFileSync("dist/kernel.d.ts", readFileSync("react/kernel.d.ts"));

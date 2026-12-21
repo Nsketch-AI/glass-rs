@@ -1,6 +1,6 @@
 {
   "name": "@nsketch-ai/glass",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Rust-powered glass controls for React over live video",
   "license": "MIT",
@@ -12,17 +12,27 @@
     "react",
     "tools",
     "tsconfig.json",
-    "Cargo.lock"
+    "Cargo.lock",
+    "vendor/moerat",
+    "tsconfig.live.json"
   ],
   "exports": {
     ".": {
+      "types": "./dist/types/react/live.d.ts",
+      "import": "./dist/live/index.js"
+    },
+    "./style.css": "./react/style.css",
+    "./lite": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./style.css": "./react/style.css"
+    "./react": {
+      "types": "./dist/types/react/live.d.ts",
+      "import": "./dist/live/index.js"
+    }
   },
   "scripts": {
-    "build": "cargo build --locked --target wasm32-unknown-unknown --release && tsc && node tools/embed.mjs",
+    "build": "cargo build --locked --target wasm32-unknown-unknown --release && node tools/embed.mjs && tsc && tsc -p tsconfig.live.json && node tools/build.mjs",
     "test": "cargo test --locked && node --test tests/*.mjs",
     "demo": "vite example",
     "build:demo": "vite build example && node tools/standalone.mjs",

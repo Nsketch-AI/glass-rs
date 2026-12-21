@@ -1,3 +1,4 @@
+import { solve } from "../../../../react/motion";
 /**
  * Damped springs, described by a damping ratio (1 is critically
  * damped, below 1 bounces) and a response, the period in seconds of the undamped oscillation
@@ -71,6 +72,8 @@ export function solveSpring(
   v0: number,
   t: number,
 ): { offset: number; velocity: number } {
+  const sample = solve(params, x0, v0, t);
+  if (sample) return sample;
   const omega = (2 * Math.PI) / params.response;
   const zeta = params.dampingRatio;
   if (zeta < 1) {

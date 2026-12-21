@@ -1,3 +1,4 @@
+import { preloadGlass } from "../../../../react/motion";
 import { useInsertionEffect, useMemo, useRef, useState } from "react";
 import type { ComponentPropsWithRef } from "react";
 import type { TintAmount } from "../core/material";
@@ -145,6 +146,8 @@ export function GlassScene({
       fresh.current = { scene: created, options };
       setLoaded({ scene: created, engine });
     };
+    // WASM loads in parallel. The identical JS equations can draw the first frame.
+    void preloadGlass();
     // Loaded already: the scene and its surfaces come in this commit, before the first paint.
     if (loadedEngine) create(loadedEngine);
     else

@@ -17,13 +17,14 @@ test("drag, touch, keyboard and material controls", async ({ page }) => {
   await radio("Dusk").tap();
   await expect(radio("Dusk")).toBeChecked();
   await page.getByRole("switch", { name: "Clear" }).click();
-  await expect(page.getByRole("radiogroup")).toHaveAttribute(
-    "data-material",
-    "clear",
+  await expect(page.getByRole("switch", { name: "Clear" })).toBeChecked();
+  await expect(
+    page.locator("[data-lg-segmented] canvas[data-lg-canvas]"),
+  ).toBeVisible();
+  await expect(page.locator("[data-lg-segmented]")).not.toHaveAttribute(
+    "data-lg-fallback",
+    "",
   );
-  await expect
-    .poll(() => page.locator(".ng-lens canvas").evaluate((c) => c.width))
-    .toBeGreaterThan(0);
   expect(errors).toEqual([]);
   if (process.env.PREVIEW) await page.screenshot({ path: process.env.PREVIEW });
 });
@@ -33,16 +34,12 @@ test("reduced motion and WASM fallback", async ({ page }) => {
     window.WebAssembly = undefined;
   });
   await page.goto("/");
-  await expect(page.getByText("CSS fallback", { exact: true })).toBeVisible();
+  await expect(page.getByText("JS motion", { exact: true })).toBeVisible();
   await page.getByRole("radio", { name: "Night" }).tap();
   await expect(page.getByRole("radio", { name: "Night" })).toBeChecked();
-  await expect
-    .poll(() =>
-      page
-        .locator(".ng-lens")
-        .evaluate((el) => Math.round(el.getBoundingClientRect().width)),
-    )
-    .toBe(84);
+  await expect(
+    page.locator("[data-lg-segmented] canvas[data-lg-canvas]"),
+  ).toBeVisible();
 });
 
 test("offline playground renders the built WASM control", async ({ page }) => {
@@ -52,3 +49,62 @@ test("offline playground renders the built WASM control", async ({ page }) => {
   await page.getByRole("radio", { name: "Night" }).tap();
   await expect(page.getByRole("radio", { name: "Night" })).toBeChecked();
 });
+
+// colors.webm is a two-second test pattern: red for one second, then blue.
+// Read from the renderer's own placeholder. Inspecting the page behind transparent
+// glass instead would also pass if the video played but the refraction froze.
+for (const fallback of [false, true]) {
+  test(
+    "glass follows live video, paused seeks and removal via " +
+      (fallback ? "bitmap" : "VideoFrame"),
+    async ({ page }) => {
+      await page.addInitScript((fallback) => {
+        if (fallback) window.VideoFrame = undefined;
+        window.frameCount = 0;
+        const post = Worker.prototype.postMessage;
+        Worker.prototype.postMessage = function (m, ...args) {
+          if (m.type === "display")
+            for (const b of m.patch.bitmaps) {
+              if ("displayWidth" in b.image) window.frameCount++;
+            }
+          return post.call(this, m, ...args);
+        };
+      }, fallback);
+      await page.goto("/");
+      await page.locator("#video").setInputFiles("tests/colors.webm");
+      const video = page.locator("video");
+      await expect
+        .poll(() => video.evaluate((v) => v.currentTime))
+        .toBeGreaterThan(0.15);
+      if (!fallback)
+        await expect
+          .poll(() => page.evaluate(() => window.frameCount))
+          .toBeGreaterThan(1);
+      const tint = () =>
+        page
+          .locator("[data-lg-segmented] canvas[data-lg-canvas]")
+          .evaluate((el) => {
+            const c = document.createElement("canvas");
+            c.height = c.width = 16;
+            const ctx = c.getContext("2d");
+            ctx.drawImage(el, 0, 0, 16, 16);
+            const pixels = ctx.getImageData(0, 0, 16, 16).data;
+            let sum = 0;
+            for (let i = 0; i < pixels.length; i += 4)
+              sum += pixels[i] - pixels[i + 2];
+            return sum;
+          });
+      await video.evaluate((v) => {
+        v.pause();
+        v.currentTime = 0.35;
+      });
+      await expect.poll(tint).toBeGreaterThan(300);
+      await video.evaluate((v) => {
+        v.currentTime = 1.5;
+      });
+      await expect.poll(tint).toBeLessThan(-300);
+      await page.getByRole("button", { name: "Restore landscape" }).click();
+      await expect(video).toHaveCount(0);
+    },
+  );
+}
