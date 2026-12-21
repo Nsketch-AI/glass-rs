@@ -1,0 +1,37 @@
+name: Glass SDK
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: rustup target add wasm32-unknown-unknown
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      # Use the runner's Chrome for H.264 playback. The private demo reels
+      # are optional, so exercise both video layouts with the test pattern.
+      - name: Prepare local video fixtures
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          ffmpeg -loglevel error -i tests/colors.webm -pix_fmt yuv420p playground/public/clip.mp4
+          mkdir -p playground/public/clips
+          for clip in desert-rider whale-dive clay-chef glass-heart red-coat moon-phases iced-latte honeybee; do
+            cp playground/public/clip.mp4 "playground/public/clips/$clip.mp4"
+          done
+          echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - run: npm run test:playground
+      - run: npm run test:browser
