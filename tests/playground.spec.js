@@ -164,6 +164,47 @@ test("iOS light, glass tint and color tint are independent and exportable", asyn
   await expect(bar).not.toHaveAttribute("data-lg-ios", "light");
 });
 
+test("dark Button glass preserves backdrop color through high tint", async ({ page }) => {
+  // Center of a SwiftUI regular capsule over sRGB #785438 on iOS 27.
+  // Sample the open space to the left of Day, away from the rim and glyphs.
+  await page.goto("/liquid-glass/segmented?style=dark&photo=dunes&tint=0.6");
+  const bar = page.getByRole("radiogroup", { name: "Period" });
+  await expect(bar).toHaveAttribute("data-lg-entered", "");
+  await expect(bar).toHaveAttribute("data-lg-track", "glass");
+  // A second patch of 12 pt stripes checks how much detail survives.
+  await page.addStyleTag({
+    content: `.stage { background:
+      linear-gradient(to right, #785438 50%, transparent 50%),
+      repeating-linear-gradient(to right, #252525 0 12px, #e0e0e0 12px 24px) !important }`,
+  });
+  const slider = page.getByRole("slider", { name: "Glass tint" });
+  for (const [percent, reference, contrast] of [
+    [60, [128, 92, 64], 24],
+    [80, [104, 77, 55], 9],
+    [95, [91, 69, 52], 2], // RGB midpoint of the 90% and 100% samples.
+    [100, [86, 67, 51], 0],
+  ]) {
+    await slider.fill(String(percent));
+    const png = await bar.screenshot({ scale: "css" });
+    const { rgb, range } = await page.evaluate(async (encoded) => {
+      const image = new Image();
+      image.src = "data:image/png;base64," + encoded;
+      await image.decode();
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.drawImage(image, 0, 0);
+      const rgb = [...ctx.getImageData(20, 16, 1, 1).data].slice(0, 3);
+      // Above the Month label, spanning one full light/dark cycle.
+      const row = ctx.getImageData(188, 6, 24, 1).data;
+      const values = row.filter((_, i) => i % 4 === 0);
+      return { rgb, range: Math.max(...values) - Math.min(...values) };
+    }, png.toString("base64"));
+    const error = Math.max(...reference.map((value, i) => Math.abs(value - rgb[i])));
+    expect(error, `${percent}% tint rendered rgb(${rgb})`).toBeLessThanOrEqual(4);
+    expect(Math.abs(range - contrast), `${percent}% stripe range ${range}`).toBeLessThanOrEqual(4);
+    if (percent < 100) expect(range).toBeGreaterThan(0);
+  }
+});
+
 test("button glass removes the second picker fill without changing tint or selection", async ({
   page,
 }) => {

@@ -1,5 +1,5 @@
 "use client";
-import { E as e, a as t, f as n, g as r, i, l as a, m as o, o as s, p as c, r as l, t as u, x as d } from "./rubber-band-D1OCxIKM.js";
+import { E as e, a as t, f as n, g as r, i, l as a, m as o, o as s, p as c, r as l, t as u, x as d } from "./rubber-band-DIV7lIcP.js";
 import { n as f } from "./stacking-CzR2aiTz.js";
 import { Children as p, cloneElement as m, createContext as h, createElement as g, isValidElement as _, useCallback as v, useContext as y, useEffect as b, useId as x, useInsertionEffect as S, useLayoutEffect as C, useMemo as w, useRef as T, useState as E } from "react";
 import { Fragment as D, jsx as O, jsxs as k } from "react/jsx-runtime";
@@ -259,7 +259,7 @@ function he(e, t, n = !1) {
 //#endregion
 //#region vendor/moerat/src/react/scene.tsx
 var ge = null, _e = null, ve = () => ge ??= Promise.all([
-	import("./engine-Cm18huk7.js"),
+	import("./engine-DJh9jb9g.js"),
 	import("./client-CEQW0X51.js").then((e) => (e.warmRenderWorker(), e)),
 	import("./capture-HPzVpKBU.js")
 ]).then(([e, t, n]) => (e.primeEngineModules(t.createRenderClient, n.createCapture), _e = e), (e) => {

@@ -108,16 +108,28 @@ export function trackStyle(
   const white = toolbar ? 254 : trackTone(light, track, t, 2);
   const alpha = 1 - (white - black) / 255;
   const fill = black / alpha;
-  const brightness = (gray - black) / 128 / (1 - alpha);
-  // The light toolbar transmits moving detail even at the default tint.
-  const blur = toolbar ? sample(t, 3, 4.5, 11) :
-    light ? sample(t, 4, 8, 15) : sample(t, 5, 10, 16);
-  // The light bottom toolbar keeps saturated colors through the frost.
-  const chroma = toolbar
-    ? sample(t, 2.55, 2.25, 1.15)
-    : track === "glass"
-    ? sample(t, 1.20, 1.03, 0.60)
-    : light ? sample(t, 1.60, 1.74, 1.04) : sample(t, 1.33, 1.33, 0.87);
+  const detail = iosDetail(t);
+  let brightness, chroma, blur;
+  if (!light && style === "glass") {
+    // Measured on an iOS 27 dark 32 pt capsule. The face already reduces
+    // color as tint rises. The sharp fraction contributes its own luma
+    // and chroma, so supply the remaining gain through the frost.
+    const lumaGain = 1.42;
+    const chromaGain = 1.92;
+    brightness = (lumaGain - detail) / (1 - detail);
+    chroma = (chromaGain - detail) / (lumaGain - detail);
+    blur = 13;
+  } else {
+    brightness = (gray - black) / 128 / (1 - alpha);
+    // The light toolbar transmits moving detail even at the default tint.
+    blur = toolbar ? sample(t, 3, 4.5, 11) :
+      light ? sample(t, 4, 8, 15) : sample(t, 5, 10, 16);
+    chroma = toolbar
+      ? sample(t, 2.55, 2.25, 1.15)
+      : track === "glass"
+      ? sample(t, 1.20, 1.03, 0.60)
+      : light ? sample(t, 1.60, 1.74, 1.04) : sample(t, 1.33, 1.33, 0.87);
+  }
   return {
     "--lg-track-tint": tint
       ? `color-mix(in srgb, ${tint} ${light ? 90 : 66}%, transparent)`
@@ -126,7 +138,7 @@ export function trackStyle(
       ? `rgba(${fill},${fill},${fill + (track === "glass" ? 0 : light ? 1 : 3) / alpha},${alpha})`
       : "rgba(120,120,128,.24)",
     "--lg-track-filter": floating
-      ? `blur(${blur}px) saturate(${chroma}) brightness(${brightness}) opacity(${1 - iosDetail(t)})`
+      ? `blur(${blur}px) saturate(${chroma}) brightness(${brightness}) opacity(${1 - detail})`
       : "blur(8px)",
   } as CSSProperties;
 }

@@ -781,11 +781,15 @@ function I(e, t, n, r) {
 	return o + (i[a + 1][r] - o) * (n * 4 - a);
 }
 function L(e, t, n, r, i = "picker") {
-	let a = k(n), o = i === "toolbar" ? "glass" : i, s = I(e, o, a, 0), c = I(e, o, a, 1), l = i === "toolbar" && e, u = 1 - ((l ? 254 : I(e, o, a, 2)) - s) / 255, d = s / u, f = (c - s) / 128 / (1 - u), p = l ? A(a, 3, 4.5, 11) : e ? A(a, 4, 8, 15) : A(a, 5, 10, 16), m = l ? A(a, 2.55, 2.25, 1.15) : o === "glass" ? A(a, 1.2, 1.03, .6) : e ? A(a, 1.6, 1.74, 1.04) : A(a, 1.33, 1.33, .87);
+	let a = k(n), o = i === "toolbar" ? "glass" : i, s = I(e, o, a, 0), c = I(e, o, a, 1), l = i === "toolbar" && e, u = 1 - ((l ? 254 : I(e, o, a, 2)) - s) / 255, d = s / u, f = M(a), p, m, h;
+	if (!e && i === "glass") {
+		let e = 1.42;
+		p = (e - f) / (1 - f), m = (1.92 - f) / (e - f), h = 13;
+	} else p = (c - s) / 128 / (1 - u), h = l ? A(a, 3, 4.5, 11) : e ? A(a, 4, 8, 15) : A(a, 5, 10, 16), m = l ? A(a, 2.55, 2.25, 1.15) : o === "glass" ? A(a, 1.2, 1.03, .6) : e ? A(a, 1.6, 1.74, 1.04) : A(a, 1.33, 1.33, .87);
 	return {
 		"--lg-track-tint": r ? `color-mix(in srgb, ${r} ${e ? 90 : 66}%, transparent)` : "transparent",
 		"--lg-track-fill": t ? `rgba(${d},${d},${d + (o === "glass" ? 0 : e ? 1 : 3) / u},${u})` : "rgba(120,120,128,.24)",
-		"--lg-track-filter": t ? `blur(${p}px) saturate(${m}) brightness(${f}) opacity(${1 - M(a)})` : "blur(8px)"
+		"--lg-track-filter": t ? `blur(${h}px) saturate(${m}) brightness(${p}) opacity(${1 - f})` : "blur(8px)"
 	};
 }
 //#endregion
