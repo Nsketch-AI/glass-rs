@@ -56,6 +56,14 @@ export interface GlassSliderProps extends Omit<
   specular?: boolean;
 }
 
+interface Grab {
+  readonly x: number;
+  readonly fraction: number;
+  readonly width: number;
+  /** A finger on the bare track, which may yet scroll the page: nothing has changed so far. */
+  waiting: boolean;
+}
+
 /**
  * A horizontal slider whose thumb follows the finger and lifts into a glass lens while held.
  * The thumb is the focusable `role="slider"`: arrows step, Page Up/Down step by a tenth of the
@@ -134,7 +142,7 @@ export function GlassSlider({
     [engine],
   );
   const pointer = useRef<number | null>(null);
-  const grab = useRef<{ x: number; fraction: number; width: number } | null>(null);
+  const grab = useRef<Grab | null>(null);
   const excess = useRef(0);
   // The value the thumb is at, ahead of React: set on every change, synced from props after.
   const latest = useRef(shown);
@@ -210,7 +218,13 @@ export function GlassSlider({
     setValue(next);
   };
 
-  const press = (x: number): boolean => {
+  const hold = (start: Grab) => {
+    start.waiting = false;
+    // A pointer press focuses the thumb without the keyboard's focus ring.
+    thumb?.focus({ preventScroll: true, focusVisible: false });
+    machine?.press(performance.now(), start.width < 0);
+  };
+  const press = (x: number, touch = false): boolean => {
     if (disabled || !root || !rail.current || !thumb || grab.current) return false;
     const rect = rectIn(rail.current, root);
     if (rect.width <= 0) return false;
@@ -220,30 +234,40 @@ export function GlassSlider({
     // Grabbing the edge of a thumb must not change its value. A press on
     // the bare track still seeks directly to the chosen value.
     const along = rtl ? rect.x + rect.width - x : x - rect.x;
-    const start = onThumb ? (applied.current.position ?? fraction) : along / rect.width;
-    const width = rect.width;
-    grab.current = { x, fraction: start, width: rtl ? -width : width };
-    // A pointer press focuses the thumb without the keyboard's focus ring.
-    thumb.focus({ preventScroll: true, focusVisible: false });
-    machine?.press(performance.now(), rtl);
-    if (!onThumb) change(valueAt(along, rect.width, range));
+    const start: Grab = {
+      x,
+      fraction: onThumb ? (applied.current.position ?? fraction) : along / rect.width,
+      width: rtl ? -rect.width : rect.width,
+      waiting: touch && !onThumb,
+    };
+    grab.current = start;
+    // A touch on the bare track seeks once it moves sideways or lifts.
+    if (start.waiting) return true;
+    hold(start);
+    if (!onThumb) change(valueAt(start.fraction, 1, range));
     wake();
     return true;
   };
   const drag = (x: number) => {
     const start = grab.current;
     if (!start || disabled) return;
+    if (start.waiting) hold(start);
     const next = start.fraction + (x - start.x) / start.width;
     excess.current = (next - Math.max(0, Math.min(1, next))) * Math.abs(start.width);
     change(valueAt(next, 1, range));
     wake();
   };
   const release = (commit: boolean) => {
-    if (!grab.current) return;
+    const start = grab.current;
+    if (!start) return;
     pointer.current = null;
     grab.current = null;
     excess.current = 0;
-    machine?.release(performance.now());
+    if (start.waiting && commit) {
+      hold(start);
+      change(valueAt(start.fraction, 1, range));
+    }
+    if (!start.waiting) machine?.release(performance.now());
     if (commit) onValueCommit?.(latest.current);
     wake();
   };
@@ -256,7 +280,12 @@ export function GlassSlider({
   const padded = useDragPad(
     scene,
     root,
-    { down: (point) => press(point.x), move: (point) => drag(point.x), up: release },
+    {
+      sideways: true,
+      down: (point) => press(point.x, true),
+      move: (point) => drag(point.x),
+      up: release,
+    },
     !disabled,
   );
 

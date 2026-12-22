@@ -22,6 +22,8 @@ export interface Point {
     readonly y: number;
 }
 export interface DragPadHandlers {
+    /** Follow sideways drags only, and leave swipes up and down to the page. */
+    readonly sideways?: boolean;
     /** A finger went down at `point` (the host's border-box px). Return false to ignore it. */
     down(point: Point): boolean;
     /** The finger moved; called from the frame loop, up to twice per 120 Hz frame. */
@@ -39,12 +41,17 @@ export interface DragPad {
     readonly active: boolean;
     destroy(): void;
 }
-/** Scroll content extent, re-centre period and idle time. */
+/**
+ * Scroll content extent, re-centre period, idle time, how far a tap may stray, and how much of
+ * its distance to the finger a sideways drag makes up with every touch event.
+ */
 export declare const pad: {
     readonly extent: 400000;
     readonly period: 120;
     readonly idleMs: 150;
     readonly haltFrames: 1;
+    readonly slop: 10;
+    readonly join: 0.25;
 };
 export interface DragPadEnvironment {
     /** Run `read` at the start of every loop tick until the returned function is called. */

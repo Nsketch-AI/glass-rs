@@ -27,6 +27,8 @@ export interface Point {
 }
 
 export interface DragPadHandlers {
+  /** Follow sideways drags only, and leave swipes up and down to the page. */
+  readonly sideways?: boolean;
   /** A finger went down at `point` (the host's border-box px). Return false to ignore it. */
   down(point: Point): boolean;
   /** The finger moved; called from the frame loop, up to twice per 120 Hz frame. */
@@ -46,8 +48,18 @@ export interface DragPad {
   destroy(): void;
 }
 
-/** Scroll content extent, re-centre period and idle time. */
-export const pad = { extent: 4e5, period: 120, idleMs: 150, haltFrames: 1 } as const;
+/**
+ * Scroll content extent, re-centre period, idle time, how far a tap may stray, and how much of
+ * its distance to the finger a sideways drag makes up with every touch event.
+ */
+export const pad = {
+  extent: 4e5,
+  period: 120,
+  idleMs: 150,
+  haltFrames: 1,
+  slop: 10,
+  join: 0.25,
+} as const;
 
 export interface DragPadEnvironment {
   /** Run `read` at the start of every loop tick until the returned function is called. */
@@ -83,9 +95,11 @@ export function createDragPad(
   container.setAttribute("data-lg-ignore", "");
   const scroller = document.createElement("div");
   scroller.className = padScrollerClass;
+  const sideways = handlers.sideways === true;
+  scroller.toggleAttribute("data-sideways", sideways);
   const content = document.createElement("div");
   content.style.width = `${pad.extent}px`;
-  content.style.height = `${pad.extent}px`;
+  content.style.height = sideways ? "100%" : `${pad.extent}px`;
   scroller.append(content);
   container.append(scroller);
   host.append(container);
@@ -100,6 +114,10 @@ export function createDragPad(
   let origin: { x: number; y: number; left: number; top: number } | null = null;
   let coasting = false;
   let touches = 0;
+  /** Where the finger went down: in the viewport, and along the host with its px per viewport px. */
+  let down = { x: 0, y: 0, along: 0, scale: 1 };
+  /** Whether the finger went up or down instead of dragging, taking the page with it. */
+  let strayed = false;
   let timer = 0;
   let sampled = { left: 0, top: 0 };
   let stopSampling: (() => void) | null = null;
@@ -128,7 +146,7 @@ export function createDragPad(
       return from - (from % pad.period);
     };
     const dx = step(scroller.scrollLeft);
-    const dy = step(scroller.scrollTop);
+    const dy = sideways ? 0 : step(scroller.scrollTop);
     if (dx === 0 && dy === 0) return;
     const before = { left: scroller.scrollLeft, top: scroller.scrollTop };
     scroller.scrollLeft = before.left - dx;
@@ -204,15 +222,37 @@ export function createDragPad(
       const point = localPoint(event);
       if (!handlers.down(point)) return;
       on = true;
+      const { width } = host.getBoundingClientRect();
+      down = {
+        x: event.clientX,
+        y: event.clientY,
+        along: point.x,
+        scale: host.offsetWidth / (width || 1),
+      };
+      strayed = false;
       begin(point);
     },
     { signal: abort.signal },
   );
+  /**
+   * Bring a sideways drag closer to the finger. iOS waits for it to move some way before it
+   * scrolls in one direction only, and the scroller never makes up for that.
+   */
+  const join = (touch: Touch | undefined, share: number): boolean => {
+    const at = position();
+    if (!sideways || !on || !origin || !at || !touch || left() === origin.left) return false;
+    const finger = down.along + (touch.clientX - down.x) * down.scale;
+    origin = { ...origin, x: origin.x + (finger - at.x) * share };
+    return true;
+  };
   // Native panning cancels the pointer stream, so the end of a touch comes from touch events.
   const touchEnd = (event: TouchEvent) => {
     touches = event.targetTouches.length;
     if (touches === 0) {
-      end(event.type === "touchend");
+      const dragged = join(event.changedTouches[0], 1);
+      const at = position();
+      if (dragged && at) handlers.move(at);
+      end(event.type === "touchend" && (dragged || !strayed));
       idleSoon();
     }
   };
@@ -221,6 +261,17 @@ export function createDragPad(
     (event) => {
       touches = event.targetTouches.length;
       env.wake();
+    },
+    listen,
+  );
+  scroller.addEventListener(
+    "touchmove",
+    (event) => {
+      const touch = event.targetTouches[0];
+      // Ease in: the scroller's position trails the finger a little while both move.
+      if (!sideways || !on || !touch || join(touch, pad.join)) return;
+      const dy = Math.abs(touch.clientY - down.y);
+      if (dy > pad.slop && dy > Math.abs(touch.clientX - down.x)) strayed = true;
     },
     listen,
   );

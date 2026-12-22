@@ -191,6 +191,50 @@ test("the tint slider's thumb turns to glass while held and sets the tint as it 
   await expect(face).toHaveCSS("opacity", "1");
 });
 
+test("with iOS touch handling, the tint slider follows sideways drags and leaves swipes up to the page", async ({ page }) => {
+  // GestureEvent is how the SDK recognizes iOS, where a native scroller reads the finger.
+  await page.addInitScript(() => { window.GestureEvent ??= class extends Event {}; });
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto("/liquid-glass/segmented");
+  const slider = page.getByRole("slider", { name: "Glass tint" });
+  const track = page.locator(".tint-range [data-lg-slider]");
+  await expect(track).toHaveAttribute("data-lg-padded", "");
+  const cdp = await page.context().newCDPSession(page);
+  // A finger going down `from` along the track, then by each of `moves` in turn.
+  const swipe = async (from, ...moves) => {
+    await track.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const { x, y, width, height } = await track.boundingBox();
+    const before = await page.evaluate(() => scrollY);
+    const finger = { x: x + width * from, y: y + height / 2 };
+    const touch = (type) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [finger] });
+    await touch("touchStart");
+    for (const [dx, dy] of moves)
+      for (let i = 0; i < 12; i++) {
+        finger.x += dx / 12;
+        finger.y += dy / 12;
+        await touch("touchMove");
+        await page.waitForTimeout(16);
+      }
+    await touch("touchEnd");
+    return (await page.evaluate(() => scrollY)) - before;
+  };
+  // Up from the bare track, up and part of the way back, then up from the thumb.
+  for (const [from, ...moves] of [[0.2, [0, -90]], [0.2, [0, -90], [0, 85]], [0.5, [0, -90]]]) {
+    const scrolled = await swipe(from, ...moves);
+    if (moves.length === 1) expect(scrolled).toBeGreaterThan(40);
+    await expect(slider.locator("[data-lg-thumb-face]")).toHaveCSS("opacity", "1");
+    await expect(slider).toHaveAttribute("aria-valuenow", "50");
+  }
+  // Sideways, the thumb ends up under the finger.
+  expect(await swipe(0.5, [80, 0])).toBe(0);
+  const rail = await track.evaluate((el) => el.offsetWidth - 37);
+  await expect.poll(async () => Math.abs(Number(await slider.getAttribute("aria-valuenow")) - 50 - 8000 / rail)).toBeLessThan(2);
+  // A tap on the bare track still goes there.
+  const { x, y, width, height } = await track.boundingBox();
+  await page.touchscreen.tap(x + width * 0.2, y + height / 2);
+  await expect.poll(async () => Number(await slider.getAttribute("aria-valuenow"))).toBeLessThan(25);
+});
+
 test("the tint slider stays visible in high contrast", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto("/liquid-glass/segmented");
@@ -332,7 +376,7 @@ test.describe("pinch zoom", () => {
         if (m.type === "frame") probe.sceneDpr = m.viewport.dpr;
         if (m.type === "display") {
           // The initial poster can be uploaded without the live flag.
-          // Only count textures owned by this page's single glass surface.
+          // Only count textures owned by this page's glass surfaces.
           const labels = new Set(
             m.patch.upsert
               .filter((item) => item.kind === "bitmap" && item.owner !== 0)

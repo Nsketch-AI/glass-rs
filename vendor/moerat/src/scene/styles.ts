@@ -58,6 +58,7 @@ const css = `
 .${tripwireClass}{position:absolute;left:0;width:1px;pointer-events:none;opacity:0;contain:strict}
 .${padClass}{position:absolute;inset:0;z-index:1;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .${padScrollerClass}{position:absolute;top:0;left:0;transform-origin:0 0;overflow:scroll;overscroll-behavior:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.${padScrollerClass}[data-sideways]{overflow-y:hidden;overscroll-behavior-y:auto}
 .${padScrollerClass}::-webkit-scrollbar{display:none}
 .${padScrollerClass}>*{visibility:hidden}
 @layer liquid-glass{
