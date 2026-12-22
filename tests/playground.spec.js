@@ -229,6 +229,24 @@ test("with iOS touch handling, the tint slider follows sideways drags and leaves
   expect(await swipe(0.5, [80, 0])).toBe(0);
   const rail = await track.evaluate((el) => el.offsetWidth - 37);
   await expect.poll(async () => Math.abs(Number(await slider.getAttribute("aria-valuenow")) - 50 - 8000 / rail)).toBeLessThan(2);
+  // Another finger resting on the track, and lifting last, doesn't take the thumb with it.
+  const value = await slider.getAttribute("aria-valuenow");
+  const box = await track.boundingBox();
+  const first = { id: 1, x: box.x + 18.5 + (rail * value) / 100, y: box.y + box.height / 2 };
+  const second = { id: 2, x: box.x + 20, y: first.y };
+  const touches = (type, ...touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await touches("touchStart", first);
+  for (let i = 0; i < 12; i++) {
+    first.x -= 5;
+    await touches("touchMove", first);
+    await page.waitForTimeout(16);
+  }
+  await touches("touchStart", first, second);
+  // Leaving the first finger out lifts it.
+  await touches("touchMove", second);
+  await touches("touchEnd");
+  await expect(slider.locator("[data-lg-thumb-face]")).toHaveCSS("opacity", "1");
+  expect(Math.abs(Number(await slider.getAttribute("aria-valuenow")) - value + 6000 / rail)).toBeLessThan(6);
   // A tap on the bare track still goes there.
   const { x, y, width, height } = await track.boundingBox();
   await page.touchscreen.tap(x + width * 0.2, y + height / 2);

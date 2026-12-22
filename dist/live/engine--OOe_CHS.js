@@ -767,15 +767,15 @@ function rt(t, r, i) {
 		y: 0,
 		along: 0,
 		scale: 1
-	}, y = !1, b = 0, x = {
+	}, y = !1, b = null, x = (e) => Array.from(e).find((e) => e.identifier === b), S = 0, C = {
 		left: 0,
 		top: 0
-	}, S = null, C = !1, w = () => o.scrollLeft + p, T = () => o.scrollTop + m, E = () => h ? {
-		x: h.x - (w() - h.left) / f,
-		y: h.y - (T() - h.top) / f
-	} : null, D = () => {
+	}, w = null, T = !1, E = () => o.scrollLeft + p, D = () => o.scrollTop + m, ee = () => h ? {
+		x: h.x - (E() - h.left) / f,
+		y: h.y - (D() - h.top) / f
+	} : null, O = () => {
 		f = Math.max(1, window.devicePixelRatio || 1), o.style.width = `${t.clientWidth * f}px`, o.style.height = `${t.clientHeight * f}px`, o.style.transform = `scale(${1 / f})`;
-	}, ee = (e = !1) => {
+	}, k = (e = !1) => {
 		if (!e && (_ > 0 || h || g)) return;
 		let t = (e) => {
 			let t = e - l;
@@ -787,37 +787,37 @@ function rt(t, r, i) {
 			top: o.scrollTop
 		};
 		o.scrollLeft = i.left - n, o.scrollTop = i.top - r, p += i.left - o.scrollLeft, m += i.top - o.scrollTop;
-	}, O = () => {
-		window.clearTimeout(b), b = window.setTimeout(() => {
-			g && (g = !1, S?.(), S = null, h = null, r.rest?.()), ee();
+	}, A = () => {
+		window.clearTimeout(S), S = window.setTimeout(() => {
+			g && (g = !1, w?.(), w = null, h = null, r.rest?.()), k();
 		}, H.idleMs);
-	}, k = () => {
-		let e = E();
+	}, te = () => {
+		let e = ee();
 		if (i.telemetry.tick(Qe.inputSample), !e) return;
 		let t = {
-			left: w(),
-			top: T()
+			left: E(),
+			top: D()
 		};
-		t.left === x.left && t.top === x.top || (x = t, i.telemetry.tick(Qe.inputUnique), g ? r.coast?.(e) : r.move(e));
-	}, A = (e) => {
-		window.clearTimeout(b), g = !1, h || ee(!0), h = {
+		t.left === C.left && t.top === C.top || (C = t, i.telemetry.tick(Qe.inputUnique), g ? r.coast?.(e) : r.move(e));
+	}, ne = (e) => {
+		window.clearTimeout(S), g = !1, h || k(!0), h = {
 			x: e.x,
 			y: e.y,
-			left: w(),
-			top: T()
-		}, x = {
+			left: E(),
+			top: D()
+		}, C = {
 			left: h.left,
 			top: h.top
-		}, S ??= i.addSampler(k), i.wake();
-	}, te = (e) => {
-		if (C) {
-			if (C = !1, r.up(e), e && r.coast) {
-				g = !0, O();
+		}, w ??= i.addSampler(te), i.wake();
+	}, re = (e) => {
+		if (T) {
+			if (T = !1, r.up(e), e && r.coast) {
+				g = !0, A();
 				return;
 			}
-			h = null, S?.(), S = null, nt(o, H.haltFrames), O();
+			h = null, w?.(), w = null, nt(o, H.haltFrames), A();
 		}
-	}, ne = (e) => {
+	}, j = (e) => {
 		let n = t.getBoundingClientRect(), r = t.offsetWidth / (n.width || 1), i = t.offsetHeight / (n.height || 1);
 		return {
 			x: (e.clientX - n.left) * r,
@@ -825,54 +825,54 @@ function rt(t, r, i) {
 		};
 	};
 	o.addEventListener("pointerdown", (e) => {
-		if (e.pointerType !== "touch" || C) return;
-		let n = ne(e);
+		if (e.pointerType !== "touch" || T) return;
+		let n = j(e);
 		if (!r.down(n)) return;
-		C = !0;
+		T = !0;
 		let { width: i } = t.getBoundingClientRect();
 		v = {
 			x: e.clientX,
 			y: e.clientY,
 			along: n.x,
 			scale: t.offsetWidth / (i || 1)
-		}, y = !1, A(n);
+		}, y = !1, b = null, ne(n);
 	}, { signal: u.signal });
-	let re = (e, t) => {
-		let n = E();
-		if (!s || !C || !h || !n || !e || w() === h.left) return !1;
+	let ie = (e, t) => {
+		let n = ee();
+		if (!s || !T || !h || !n || !e || E() === h.left) return !1;
 		let r = v.along + (e.clientX - v.x) * v.scale;
 		return h = {
 			...h,
 			x: h.x + (r - n.x) * t
 		}, !0;
-	}, j = (e) => {
+	}, ae = (e) => {
 		if (_ = e.targetTouches.length, _ === 0) {
-			let t = re(e.changedTouches[0], 1), n = E();
-			t && n && r.move(n), te(e.type === "touchend" && (t || !y)), O();
+			let t = h !== null && E() !== h.left, n = ie(x(e.changedTouches), 1) ? ee() : null;
+			n && r.move(n), re(e.type === "touchend" && (t || !y)), A();
 		}
 	};
 	o.addEventListener("touchstart", (e) => {
-		_ = e.targetTouches.length, i.wake();
+		_ = e.targetTouches.length, T && (b ??= e.changedTouches[0]?.identifier ?? null), i.wake();
 	}, d), o.addEventListener("touchmove", (e) => {
-		let t = e.targetTouches[0];
-		if (!s || !C || !t || re(t, H.join)) return;
+		let t = x(e.targetTouches);
+		if (!s || !T || !t || ie(t, H.join)) return;
 		let n = Math.abs(t.clientY - v.y);
 		n > H.slop && n > Math.abs(t.clientX - v.x) && (y = !0);
-	}, d), o.addEventListener("touchend", j, d), o.addEventListener("touchcancel", j, d), o.addEventListener("scroll", () => {
-		O(), i.wake();
+	}, d), o.addEventListener("touchend", ae, d), o.addEventListener("touchcancel", ae, d), o.addEventListener("scroll", () => {
+		A(), i.wake();
 	}, d), o.addEventListener("contextmenu", (e) => e.preventDefault(), { signal: u.signal });
-	let ie = typeof ResizeObserver < "u" ? new ResizeObserver(D) : null;
-	ie?.observe(t);
-	let ae = typeof matchMedia == "function" ? matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`) : null, oe = () => {
-		ae?.removeEventListener?.("change", oe), ae = typeof matchMedia == "function" ? matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`) : null, ae?.addEventListener?.("change", oe), D();
+	let oe = typeof ResizeObserver < "u" ? new ResizeObserver(O) : null;
+	oe?.observe(t);
+	let se = typeof matchMedia == "function" ? matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`) : null, M = () => {
+		se?.removeEventListener?.("change", M), se = typeof matchMedia == "function" ? matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`) : null, se?.addEventListener?.("change", M), O();
 	};
-	return ae?.addEventListener?.("change", oe), D(), ee(!0), {
+	return se?.addEventListener?.("change", M), O(), k(!0), {
 		element: a,
 		get active() {
-			return C;
+			return T;
 		},
 		destroy() {
-			u.abort(), ie?.disconnect(), ae?.removeEventListener?.("change", oe), window.clearTimeout(b), S?.(), a.remove();
+			u.abort(), oe?.disconnect(), se?.removeEventListener?.("change", M), window.clearTimeout(S), w?.(), a.remove();
 		}
 	};
 }

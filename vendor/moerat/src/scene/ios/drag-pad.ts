@@ -118,6 +118,9 @@ export function createDragPad(
   let down = { x: 0, y: 0, along: 0, scale: 1 };
   /** Whether the finger went up or down instead of dragging, taking the page with it. */
   let strayed = false;
+  /** The touch that started the drag: others may come and go. */
+  let finger: number | null = null;
+  const held = (list: TouchList) => Array.from(list).find((t) => t.identifier === finger);
   let timer = 0;
   let sampled = { left: 0, top: 0 };
   let stopSampling: (() => void) | null = null;
@@ -230,6 +233,7 @@ export function createDragPad(
         scale: host.offsetWidth / (width || 1),
       };
       strayed = false;
+      finger = null;
       begin(point);
     },
     { signal: abort.signal },
@@ -241,17 +245,17 @@ export function createDragPad(
   const join = (touch: Touch | undefined, share: number): boolean => {
     const at = position();
     if (!sideways || !on || !origin || !at || !touch || left() === origin.left) return false;
-    const finger = down.along + (touch.clientX - down.x) * down.scale;
-    origin = { ...origin, x: origin.x + (finger - at.x) * share };
+    const along = down.along + (touch.clientX - down.x) * down.scale;
+    origin = { ...origin, x: origin.x + (along - at.x) * share };
     return true;
   };
   // Native panning cancels the pointer stream, so the end of a touch comes from touch events.
   const touchEnd = (event: TouchEvent) => {
     touches = event.targetTouches.length;
     if (touches === 0) {
-      const dragged = join(event.changedTouches[0], 1);
-      const at = position();
-      if (dragged && at) handlers.move(at);
+      const dragged = origin !== null && left() !== origin.left;
+      const at = join(held(event.changedTouches), 1) ? position() : null;
+      if (at) handlers.move(at);
       end(event.type === "touchend" && (dragged || !strayed));
       idleSoon();
     }
@@ -260,6 +264,8 @@ export function createDragPad(
     "touchstart",
     (event) => {
       touches = event.targetTouches.length;
+      // The pointer event that began the drag comes just before its touch.
+      if (on) finger ??= event.changedTouches[0]?.identifier ?? null;
       env.wake();
     },
     listen,
@@ -267,7 +273,7 @@ export function createDragPad(
   scroller.addEventListener(
     "touchmove",
     (event) => {
-      const touch = event.targetTouches[0];
+      const touch = held(event.targetTouches);
       // Ease in: the scroller's position trails the finger a little while both move.
       if (!sideways || !on || !touch || join(touch, pad.join)) return;
       const dy = Math.abs(touch.clientY - down.y);
