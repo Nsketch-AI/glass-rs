@@ -126,6 +126,14 @@ test("videos outside the glass stop sending frames and resume on scroll", async 
     .toBe(true);
 });
 
+// The tint slider is glass, not a form field: set it with the keyboard, as a person can.
+async function setTint(slider, percent) {
+  await slider.press("Home");
+  for (let i = 0; i < Math.floor(percent / 10); i++) await slider.press("PageUp");
+  for (let i = 0; i < percent % 10; i++) await slider.press("ArrowRight");
+  await expect(slider).toHaveAttribute("aria-valuenow", String(percent));
+}
+
 test("iOS light, glass tint and color tint are independent and exportable", async ({
   page,
 }) => {
@@ -137,11 +145,11 @@ test("iOS light, glass tint and color tint are independent and exportable", asyn
   await expect(bar).toHaveCSS("--lg-segment-selected-color", "#000");
   await expect(bar).toHaveAttribute("data-lg-labels", "");
   const slider = page.getByRole("slider", { name: "Glass tint" });
-  await expect(slider).toHaveValue("100");
+  await expect(slider).toHaveAttribute("aria-valuenow", "100");
   const track = () =>
     bar.evaluate((el) => getComputedStyle(el).backgroundColor);
   const strong = await track();
-  await slider.fill("25");
+  await setTint(slider, 25);
   await expect.poll(track).not.toEqual(strong);
   await button("Color #0a84ff").click();
   await expect(bar).toHaveAttribute("data-lg-backdrop", "true");
@@ -153,7 +161,7 @@ test("iOS light, glass tint and color tint are independent and exportable", asyn
   await expect(page.locator("pre")).toContainText("#0a84ff40");
   await button("Preview").click();
   await button("Default").click();
-  await expect(slider).toHaveValue("50");
+  await expect(slider).toHaveAttribute("aria-valuenow", "50");
   await page
     .getByRole("group", { name: "Material", exact: true })
     .getByRole("button", { name: "Clear", exact: true })
@@ -162,6 +170,37 @@ test("iOS light, glass tint and color tint are independent and exportable", asyn
   await expect(bar).not.toHaveAttribute("data-lg-backdrop", "true");
   await button("Moerat").click();
   await expect(bar).not.toHaveAttribute("data-lg-ios", "light");
+});
+
+test("the tint slider's thumb turns to glass while held and sets the tint as it moves", async ({ page }) => {
+  await page.goto("/liquid-glass/segmented");
+  const slider = page.getByRole("slider", { name: "Glass tint" });
+  const face = slider.locator("[data-lg-thumb-face]");
+  await slider.scrollIntoViewIfNeeded();
+  await expect(slider.locator("canvas[data-lg-canvas]")).toHaveCount(1);
+  const { x, y, width, height } = await slider.boundingBox();
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  // The white face gives way to the lens.
+  await expect(face).toHaveCSS("opacity", "0");
+  await expect(slider).toHaveAttribute("aria-valuenow", "50");
+  await page.mouse.move(x + width / 2 + 500, y + height / 2, { steps: 12 });
+  await expect(slider).toHaveAttribute("aria-valuetext", "100%");
+  await expect(page.getByRole("button", { name: "Tinted", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.up();
+  await expect(face).toHaveCSS("opacity", "1");
+});
+
+test("the tint slider stays visible in high contrast", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/liquid-glass/segmented");
+  const range = page.locator(".tint-range");
+  for (const [part, color] of [
+    ["[data-lg-slider-track]", "rgb(59, 59, 64)"],
+    ["[data-lg-slider-fill]", "rgb(0, 136, 255)"],
+    ["[data-lg-thumb-face]", "rgb(255, 255, 255)"],
+  ])
+    await expect(range.locator(part)).toHaveCSS("background-color", color);
 });
 
 test("dark Button glass preserves backdrop color through high tint", async ({ page }) => {
@@ -184,7 +223,7 @@ test("dark Button glass preserves backdrop color through high tint", async ({ pa
     [95, [91, 69, 52], 2], // RGB midpoint of the 90% and 100% samples.
     [100, [86, 67, 51], 0],
   ]) {
-    await slider.fill(String(percent));
+    await setTint(slider, percent);
     const png = await bar.screenshot({ scale: "css" });
     const { rgb, range } = await page.evaluate(async (encoded) => {
       const image = new Image();
@@ -221,9 +260,7 @@ test("button glass removes the second picker fill without changing tint or selec
   await button("iOS picker").click();
   await expect(bar).toHaveAttribute("data-lg-track", "picker");
   await expect(bar).not.toHaveCSS("background-color", dark);
-  await expect(page.getByRole("slider", { name: "Glass tint" })).toHaveValue(
-    "100",
-  );
+  await expect(page.getByRole("slider", { name: "Glass tint" })).toHaveAttribute("aria-valuenow", "100");
   await button("Button glass").click();
   await expect(bar).toHaveCSS("background-color", dark);
   await button("iOS light").click();
@@ -635,7 +672,7 @@ test("round feed button follows the slider without remounting the video", async 
   const slider = page.getByRole("slider", { name: "Glass tint" });
   await expect(icon).toHaveAttribute("data-lg-icon-button", "live");
   await expect(icon).toHaveCSS("backdrop-filter", /opacity\(0.9\)/);
-  await expect(slider).toHaveValue("80");
+  await expect(slider).toHaveAttribute("aria-valuenow", "80");
   const grid = page.locator(".clip-grid");
   if (await grid.count()) {
     const playing = () => grid.evaluate((el) =>
