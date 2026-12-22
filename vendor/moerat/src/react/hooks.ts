@@ -539,6 +539,7 @@ export function useDragPad(
   useIsomorphicLayoutEffect(() => {
     if (!scene || !element || !enabled) return;
     const pad = scene.createDragPad(element, {
+      sideways: latest.current.sideways,
       down: (point) => latest.current.down(point),
       move: (point) => latest.current.move(point),
       up: (commit) => latest.current.up(commit),

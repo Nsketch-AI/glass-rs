@@ -1,7 +1,7 @@
 import { ClipGrid } from "./clip-grid";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { GlassScene, GlassVideo, preloadGlass } from "@nsketch-ai/glass";
+import { GlassScene, GlassSlider, GlassVideo, preloadGlass } from "@nsketch-ai/glass";
 import type { TintAmount } from "@nsketch-ai/glass";
 import { defaultValuesOf, REGISTRY, GROUPS } from "./demos/registry";
 import { selectionStyle } from "./demos/segments";
@@ -606,23 +606,16 @@ function App() {
                 {entry.id === "materials" ? "Regular tint" : "Glass tint"}
               </span>
               <div>
-                <div className="tint-range">
+                <GlassScene className="tint-range" preset="ios-dark">
                   <TintIcon />
-                  <input
+                  <GlassSlider
                     aria-label="Glass tint"
-                    aria-valuetext={Math.round(amount * 100) + "%"}
-                    type="range"
-                    min="0"
-                    max="100"
-                    step="1"
-                    style={{ "--fill": amount * 100 + "%" } as CSSProperties}
+                    getValueText={(v) => v + "%"}
                     value={Math.round(amount * 100)}
-                    onChange={(e) =>
-                      setAmount(e.currentTarget.valueAsNumber / 100)
-                    }
+                    onValueChange={(v) => setAmount(v / 100)}
                   />
                   <TintIcon filled />
-                </div>
+                </GlassScene>
                 <div className="tint-stops">
                   {["Clear", "Default", "Tinted"].map((v, i) => (
                     <button
