@@ -1207,14 +1207,19 @@ vec4 screenOver(vec4 ground, vec3 rgb, float a) {
   return mix(ground, vec4(rgb, 1.0), a);
 }
 
-// The bent edge of a surface whose middle the browser composites: the full shader's glass at the
-// rim, gone where the bend is, so live video keeps showing in the middle.
+// The bent edge of a surface whose middle the browser composites: only what the bend, shade and rim
+// light change, laid over that live middle with as little cover as it takes. Where the page can't be
+// read there is nothing to bend, so the browser's own glass shows through instead of a false ring.
 vec4 systemRing(vec2 p, Field f) {
-  float size = 2.0 * min(f.h.x, f.h.y);
-  float shown = smoothstep(0.0, 0.3, bevel(max(-f.d, 0.0), min(size * 0.25, SYSTEM_BEND_DEPTH)));
-  float cover = coverage(f.d) * shown * f.alpha;
-  vec4 ring = vec4(0.0);
-  if (cover > 0.0) ring = vec4(bodyColor(p, f, 0.0) * cover, cover);
+  vec2 at = f.c + (p - f.c) / max(f.magnify, 1e-3);
+  vec3 under = systemFace(at, at);
+  if (uTint.a > 0.0) under = tinted(under, uTint);
+  if (f.tint.a > 0.0) under = tinted(under, f.tint);
+  vec3 change = bodyColor(p, f, 0.0) - under;
+  // The least alpha that can darken or lighten every channel by `change`.
+  vec3 need = max(-change / max(under, 1.0 / 255.0), change / max(1.0 - under, 1.0 / 255.0));
+  float a = clamp(max(need.r, max(need.g, need.b)), 0.0, 1.0);
+  vec4 ring = vec4(clamp(change + a * under, 0.0, a), a) * (coverage(f.d) * f.alpha);
   ring.a += hairline(p, f.n, f.d) * f.alpha * (1.0 - ring.a);
   return ring;
 }
@@ -1229,7 +1234,7 @@ vec4 pickerAt(vec2 p) {
   float brightRail = toolbar * (1.0 - smoothstep(0.0, 0.12, uParams.y));
   float selected;
   vec4 result = pillsAt(p, selected);
-  if (ringed && bar > -SYSTEM_BEND_DEPTH && bar < 2.0) result += systemRing(p, shapeField(0, p)) * (1.0 - result.a);
+  if (ringed && bar > -SYSTEM_EDGE_DEPTH && bar < 2.0) result += systemRing(p, shapeField(0, p)) * (1.0 - result.a);
   float d = 1e5;
   float lift = 0.0;
   float cover = 0.0;
