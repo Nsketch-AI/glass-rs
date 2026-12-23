@@ -837,6 +837,10 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     requestFrame() {
       scene.requestFrame();
     },
+    refresh() {
+      dirty = true;
+      pacer.refresh();
+    },
     busy: () => moving || layoutMoving || activity.active,
     telemetry,
   };
@@ -921,7 +925,10 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           if (next.changed) changed = true;
         }
       }
-      if (changed) scene.requestFrame();
+      if (changed) {
+        dirty = true;
+        pacer.refresh();
+      }
     });
     for (const record of surfaces.values()) client.attach(record.id, record.canvas);
     // The first capture walks the whole root, so invalidations made before it need no replay.
@@ -974,7 +981,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     },
     wants(now) {
       // Input and spring motion still drive real DOM controls without a renderer.
-      if (error) return { draw: dirty || moving, awake: touching };
+      if (error) return { draw: dirty || moving, motion: moving, awake: touching };
       // The scroll offsets are read every tick on iOS (scroll events arrive late in a fling) and
       // while touching, and periodically while idle as a fallback. A frame that is coming
       // anyway and measures everything learns nothing from them here; `draw` notes the scroll itself.
@@ -992,8 +999,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       } else {
         scrollUnchecked = true;
       }
-      const draw = dirty || moving || knownActive || activity.check(true);
-      return { draw, awake: draw || touching || now - lastScrollAt < coastMs };
+      const motion = moving || knownActive || activity.check(true);
+      return { draw: dirty || motion, motion, awake: touching || now - lastScrollAt < coastMs };
     },
     inFlight: () => client?.inFlight() ?? 0,
     draw: (now, dt) => draw(now, dt),
