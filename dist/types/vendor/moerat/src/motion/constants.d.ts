@@ -176,9 +176,17 @@ export declare const iosLens: {
         readonly fall: SpringParams;
         readonly fallsIfPeakedOnRelease: true;
     };
+    readonly tap: {
+        readonly dampingRatio: 0.85;
+        readonly response: 0.4;
+    };
+    readonly snap: {
+        readonly dampingRatio: 0.85;
+        readonly response: 0.4;
+    };
     readonly follow: {
-        readonly dampingRatio: 0.92;
-        readonly response: 0.174;
+        readonly dampingRatio: 0.85;
+        readonly response: 0.2;
     };
     readonly pullLimit: 22;
     readonly resistance: 0.44;
@@ -193,15 +201,7 @@ export declare const iosLens: {
     readonly outsetAcross: number;
     readonly magnify: 1.035;
     readonly followSlopPx: 1;
-    readonly minLiftMs: 110;
-    readonly tap: {
-        readonly dampingRatio: 0.84;
-        readonly response: 0.34;
-    };
-    readonly snap: {
-        readonly dampingRatio: 0.86;
-        readonly response: 0.32;
-    };
+    readonly minLiftMs: 220;
 };
 export declare const iosDeform: DeformParams;
 export declare const iosSquashAcross = 1.19;

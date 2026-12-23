@@ -204,10 +204,12 @@ export function createDragPad(
       idleSoon();
       return;
     }
+    // Only a scroll leaves momentum. Halting after a plain tap would drop a drag that follows at once.
+    const scrolled = !!origin && (left() !== origin.left || top() !== origin.top);
     origin = null;
     stopSampling?.();
     stopSampling = null;
-    haltScroll(scroller, pad.haltFrames);
+    if (scrolled) haltScroll(scroller, pad.haltFrames);
     idleSoon();
   };
 

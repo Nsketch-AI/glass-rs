@@ -325,6 +325,15 @@ const css = `
 :where([data-lg-tabbar][data-expanding] [data-lg-tab][data-selected]){min-width:min(40px,100%)}
 :where([data-lg-tabbar][data-expanding] [data-lg-tab-label]){transform-origin:center top;max-width:max(100%,40px);text-overflow:clip}
 :where([data-lg-tabbar][data-expanding] [data-lg-tab-icon]){transform-origin:center bottom}
+:where([data-lg-liquid]){
+  position:absolute;inset:-48px;pointer-events:none;
+  background:var(--lg-liquid-fill,rgb(44 44 44 / .73));
+  -webkit-backdrop-filter:var(--lg-liquid-filter,blur(18px) saturate(1.35) brightness(1.4));
+  backdrop-filter:var(--lg-liquid-filter,blur(18px) saturate(1.35) brightness(1.4))
+}
+:where([data-lg-liquid]>svg){position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--lg-liquid-rim,rgb(255 255 255 / .22));stroke-width:1}
+:where([data-lg-liquid-face]){position:absolute;pointer-events:none;line-height:0}
+:where([data-lg-liquid-labels]){position:relative;transform-origin:50% 0}
 :where([data-lg-menu-popup]){
   display:flex;flex-direction:column;box-sizing:border-box;width:var(--lg-menu-width,256px);max-width:calc(100vw - 16px);
   outline:none;font:var(--lg-menu-font,400 17px/22px -apple-system,BlinkMacSystemFont,"Inter Variable",system-ui,sans-serif);

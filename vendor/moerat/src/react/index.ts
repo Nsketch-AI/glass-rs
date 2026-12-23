@@ -103,6 +103,7 @@ export type {
   DialogActionVariant,
   DialogActionsDirection,
 } from "./dialog";
+export { GlassLiquidPanel, type GlassLiquidPanelProps } from "./liquid-panel";
 export { GlassColorPicker } from "./color-picker";
 export type { GlassColorPickerProps } from "./color-picker";
 export { GlassGroup } from "./group";

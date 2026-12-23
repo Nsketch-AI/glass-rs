@@ -169,10 +169,12 @@ export const iosLens = {
   ...segmentedLens,
   lift: {
     ...segmentedLens.lift,
-    rise: clamped({ dampingRatio: 0.96, response: 0.255 }),
-    fall: clamped({ dampingRatio: 0.92, response: 0.25 }),
+    rise: clamped({ dampingRatio: 1, response: 0.25 }),
+    fall: clamped({ dampingRatio: 1, response: 0.4 }),
   },
-  follow: { dampingRatio: 0.92, response: 0.174 },
+  tap: { dampingRatio: 0.85, response: 0.4 },
+  snap: { dampingRatio: 0.85, response: 0.4 },
+  follow: { dampingRatio: 0.85, response: 0.2 },
   pullLimit: 22,
   resistance: 0.44,
   recoil: { dampingRatio: 0.9, response: 0.45 },
@@ -183,7 +185,7 @@ export const iosLens = {
   outsetAcross: 2 / 7,
   magnify: 1.035,
   followSlopPx: 1,
-  minLiftMs: 110,
+  minLiftMs: 220,
 } as const;
 
 export const iosDeform: DeformParams = {
