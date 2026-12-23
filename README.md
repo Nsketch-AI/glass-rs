@@ -154,4 +154,4 @@ The demo imports the built SDK. Rebuild after changing the source. The offline f
 
 ## Credits
 
-[Moerat Liquid Glass](https://github.com/unzoid/liquid-glass) by Glass HQ and unzoid provides the renderer, React controls, styles, shaders and motion equations. Its [MIT license](vendor/moerat/LICENSE) is included. The original lightweight controls also drew inspiration from [Glisse](https://github.com/0kzh/glisse). Nsketch Glass is [MIT licensed](LICENSE).
+[Moerat Liquid Glass](https://github.com/unzoid/liquid-glass) by Glass HQ and unzoid provides the renderer, React controls, styles, shaders and motion equations. Its [MIT license](vendor/moerat/LICENSE) is included. The iOS presets' optics are ported from [UiUi](https://github.com/ktiays/UiUi) and [IPR](https://github.com/ktiays/IPR) by ktiays, then tuned against iOS 27. Both are MIT licensed; see [NOTICE](NOTICE). The original lightweight controls also drew inspiration from [Glisse](https://github.com/0kzh/glisse). Nsketch Glass is [MIT licensed](LICENSE).

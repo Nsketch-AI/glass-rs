@@ -1,4 +1,5 @@
 import type { Appearance, BackdropReading, Material, MaterialKind, Rgba } from "../protocol";
+import { mixSystem, veilSystem } from "./system";
 import { TONE_FADE_S } from "./tone";
 
 /**
@@ -388,6 +389,7 @@ export function mixMaterials(light: Material, dark: Material, mix: number): Mate
     hairlineCap: lerp(light.hairlineCap, dark.hairlineCap),
     dim: lerp(light.dim, dark.dim),
     shadow,
+    system: light.system && dark.system ? mixSystem(light.system, dark.system, t) : (t < 0.5 ? light : dark).system,
   };
 }
 
@@ -435,6 +437,7 @@ export function adaptMaterial(
           gain: material.gain * (1 - veil),
           curve: material.curve * (1 - veil),
           saturation: material.saturation * (1 - veil),
+          system: material.system && veilSystem(material.system, veil, 1 - labels),
         };
   const shadow = ranged.shadow;
   if (!shadow) return quantized(ranged);

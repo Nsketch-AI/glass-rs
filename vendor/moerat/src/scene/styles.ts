@@ -74,11 +74,6 @@ const css = `
   color:white;background:var(--lg-icon-fill);box-shadow:none;
   -webkit-backdrop-filter:var(--lg-icon-filter);backdrop-filter:var(--lg-icon-filter)
 }
-/* The canvas includes shadow bleed. Size the mask from the button so only
-   a hairline of the reflection shows at the top and bottom. */
-[data-lg-icon-button=live]>[data-lg-canvas]{
-  mask-image:radial-gradient(ellipse calc(var(--lg-icon-size) * .5) calc(var(--lg-icon-size) * .48),rgb(0 0 0 / .08) 98%,#000 100%)
-}
 :where([data-lg-button-face]){display:inline-flex;align-items:inherit;justify-content:inherit;gap:inherit;min-width:0}
 /* Keep the DOM thumb visible while there is no lens to replace it. */
 :where(:not([data-lg-entered])>[data-lg-thumb-face]){opacity:1!important}

@@ -197,6 +197,33 @@ export interface Material {
    * following the pointer or the device's tilt). Null: the fixed light from above.
    */
   readonly lightAngle?: number | null;
+  /** The iOS system recipe. When set it replaces the frost, bend, tone and lighting above. */
+  readonly system?: SystemGlass | null;
+}
+
+/**
+ * iOS regular glass, after UiUi's recipe (core/system.ts). The backdrop is mixed with a wide blur
+ * of itself (`haze`), toned, then laid with an even wider bleed on panels.
+ */
+export interface SystemGlass {
+  /** 0 at a control's size, 1 at a panel's. Panels soften the detail that shows through. */
+  readonly panel: number;
+  /** How much of the wide blur replaces lighter (`darken`), darker (`lighten`) and all detail. */
+  readonly darken: number;
+  readonly lighten: number;
+  readonly haze: number;
+  /** The face: luma runs from `black` to `white`, then `fill` lays white (light) over it. */
+  readonly white: number;
+  readonly black: number;
+  readonly saturation: number;
+  readonly fill: number;
+  /** How far bright content is held down before it is toned. */
+  readonly shade: number;
+  /** Strength of the bleed and of the shade inside the top edge. */
+  readonly bleed: number;
+  readonly inset: number;
+  /** How far a flat layer (dark gray or white) covers the finished glass: the system's tint. */
+  readonly cover: number;
 }
 
 export type ShapeRole = "body" | "lens" | "pill" | "thumb" | "slider";
