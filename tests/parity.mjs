@@ -300,10 +300,46 @@ test("the sampling region follows the stretched lens, never the shadow or an off
   };
   const base = resolveMaterial(opts),
     ios = resolveMaterial({ ...opts, preset: "ios-dark" });
-  assert.ok(ios.shine < base.shine);
-  for (const k of ["pull", "bezel", "falloff", "dispersion", "frost"])
-    assert.equal(base[k], ios[k]);
+  assert.equal(base.system, null);
+  // The system bends inward only, so its wider blur never needs a wider read.
+  assert.ok(ios.frost > base.frost && ios.system);
+  // Lenses and thumbs still take their softer iOS highlight from here.
+  assert.ok(ios.shine < base.shine && ios.sheen < base.sheen);
 });
+
+test("iOS glass fades between light and dark without a jump", async () => {
+  const { resolveMaterial, mixMaterials } = await loadMotion();
+  for (const size of [44, 128])
+    for (const tintAmount of [0, 0.5, 0.65, 0.8, 1]) {
+      const [light, dark] = ["light", "dark"].map((appearance) =>
+        resolveMaterial({
+          kind: "regular", appearance, preset: "ios-" + appearance, tintAmount,
+          floating: false, width: size, height: size, tint: null,
+        }),
+      );
+      for (const behind of [0, 128, 255]) {
+        const at = (step) => systemFlat(mixMaterials(light, dark, step / 100).system, behind);
+        for (let step = 1; step <= 100; step++)
+          assert.ok(
+            Math.abs(at(step) - at(step - 1)) < 4,
+            `${size} px at tint ${tintAmount} over ${behind}: ${at(step - 1)} to ${at(step)}`,
+          );
+      }
+    }
+});
+
+// What the shader's systemFace makes of an even backdrop, 0..255 (glass.frag.glsl).
+function systemFlat(system, value) {
+  const x = value / 255;
+  let y = x * (1 - system.shade * x);
+  y = system.black + (system.white - system.black) * y;
+  y += (1 - y) * system.fill;
+  const { dark } = system;
+  const [white, black] = [1 - 0.5 * dark, 0.9 - 0.775 * dark];
+  const weight = (y + (1 - 2 * y) * dark) ** 3 * system.bleed;
+  y += (black + (white - black) * x - y) * weight;
+  return 255 * Math.min(1, y + (1 - 0.875 * dark - y) * system.cover);
+}
 
 test("iOS 27 regular glass matches sampled tones across the tint range", async () => {
   const { resolveMaterial } = await loadMotion();
@@ -334,18 +370,25 @@ test("iOS 27 regular glass matches sampled tones across the tint range", async (
         kind: "regular",
         tintAmount: amount,
       });
-      const response = (value) => {
-        const x = Math.min(value / 255, face.gain / (2 * face.curve));
-        return 255 * (face.lift + x * (face.gain - face.curve * x));
-      };
-      if (step % 50 === 0) {
-        assert.deepEqual(
-          [0, 128, 255].map((x) => Math.round(response(x))),
-          anchors[appearance][step / 50],
-        );
-      }
-      for (let x = 1; x <= 255; x++)
+      const response = (value) =>
+        systemFlat(face.system, value);
+      if (step % 50 === 0)
+        [0, 128, 255].forEach((x, i) => {
+          const native = anchors[appearance][step / 50][i];
+          assert.ok(
+            Math.abs(response(x) - native) <= 6,
+            `${appearance} ${amount} on ${x}: ${response(x)}, native ${native}`,
+          );
+        });
+      // Dark glass eases down a little over near-white, as Apple's does (129 to 121).
+      const rising = appearance === "dark" ? 180 : 255;
+      for (let x = 1; x <= rising; x++)
         assert.ok(response(x) >= response(x - 1) - 1e-5);
+      if (amount === 0.5)
+        for (const [x, native] of appearance === "dark"
+          ? [[160, 125], [191, 129], [224, 128], [240, 125]]
+          : [[64, 168], [191, 229]])
+          assert.ok(Math.abs(response(x) - native) <= 6, `${response(x)} on ${x}, native ${native}`);
     }
     const clear = { ...options, kind: "clear" };
     assert.deepEqual(
@@ -386,8 +429,10 @@ test("small controls transmit highlights without changing Moerat", async () => {
     width: 224,
     height: 128,
   });
-  assert.ok(small.gain - small.curve > large.gain - large.curve);
-  assert.equal(small.lift, large.lift);
+  // Swatches of Apple's 44 pt button and 128 pt panel on black, gray and white.
+  for (const [face, native] of [[small, [32, 134, 185]], [large, [32, 116, 121]]])
+    [0, 128, 255].forEach((x, i) =>
+      assert.ok(Math.abs(systemFlat(face.system, x) - native[i]) <= 3));
 });
 
 test("Clear preserves the backdrop or follows the iOS system curve independently of Regular tint", async () => {
@@ -525,21 +570,28 @@ test("regular iOS glass transmits progressively less detail across the tint slid
   const options = { kind: "regular", width: 40, height: 40, tint: null };
   for (const appearance of ["dark", "light"]) {
     let previous = 1;
+    let lastBlurred = 0;
     for (let step = 0; step <= 100; step++) {
       const tintAmount = step / 100;
-      const { sharp } = resolveMaterial({
+      const { system } = resolveMaterial({
         ...options, appearance, preset: "ios-" + appearance, tintAmount,
       });
-      assert.ok(sharp >= 0 && sharp < previous);
-      assert.ok(previous === 1 || previous - sharp < 0.01);
-      previous = sharp;
-      const track = trackStyle(appearance === "light", true, tintAmount);
-      assert.ok(track["--lg-track-filter"].endsWith(`opacity(${1 - sharp})`));
+      // The share of a fine stripe's contrast left in the glass, before its tone.
+      const detail = (1 - system.haze) * (1 - (system.darken + system.lighten) / 2);
+      assert.ok(detail >= 0 && detail < previous);
+      assert.ok(previous === 1 || previous - detail < 0.02);
+      previous = detail;
+      // The composited center clears and tints in the same direction.
+      const filter = trackStyle(appearance === "light", true, tintAmount)["--lg-track-filter"];
+      const blurred = Number(filter.match(/opacity\(([\d.]+)\)$/)[1]);
+      assert.ok(blurred > lastBlurred);
+      lastBlurred = blurred;
     }
     assert.equal(previous, 0);
+    assert.equal(lastBlurred, 1);
     for (const tintAmount of [0, 0.5, 1]) {
       const moerat = resolveMaterial({ ...options, appearance, preset: "moerat", tintAmount });
-      assert.equal(moerat.sharp, 0);
+      assert.equal(moerat.system, null);
     }
   }
 });

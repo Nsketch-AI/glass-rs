@@ -1,4 +1,5 @@
-import type { Material, PreparedMotion, Shape, SurfaceFrame } from "../protocol";
+import { SYSTEM_FIELDS } from "../core/system";
+import type { Material, PreparedMotion, Shape, SurfaceFrame, SystemGlass } from "../protocol";
 import type { Frost } from "./frost";
 import {
   abortProgram,
@@ -57,6 +58,12 @@ const UNIFORMS = [
   "uTint",
   "uShadow",
   "uOpacity",
+  "uSystem",
+  "uSystemFace",
+  "uSystemEdge",
+  "uSystemDark",
+  "uSoft",
+  "uLocalToSoft",
   "uBar",
   "uOrigin",
   "uLens",
@@ -67,6 +74,7 @@ const UNIT_BACKDROP = 0;
 const UNIT_FROST = 1;
 const UNIT_LABELS = 2;
 const UNIT_BAR = 3;
+const UNIT_SOFT = 4;
 
 /** Shapes in the order the shader wants them: bodies, then lenses and thumbs, then pills. */
 export interface ShapeSet {
@@ -240,6 +248,7 @@ export function isExtended(set: ShapeSet): boolean {
 
 /** Frost is averaged in a gamma that favours the lighter (light) or darker (dark) detail. */
 export function frostGamma(material: Material): number {
+  if (material.system) return 1;
   return material.appearance === "dark" ? 0.8 : 1.4;
 }
 
@@ -258,6 +267,8 @@ export interface GlassDraw {
   readonly backdrop: WebGLTexture;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly frost: Frost | null;
+  /** The narrow blur a system panel also reads (see `SystemGlass.panel`). */
+  readonly soft: Frost | null;
   readonly labels: { texture: WebGLTexture; map: readonly [number, number, number, number] } | null;
   /** Blend over the target (composites) or replace it (the canvas, cleared first). */
   readonly blend: boolean;
@@ -341,6 +352,11 @@ function forgetUniforms(held: HeldUniforms): void {
   held.materialHi = undefined;
 }
 
+function sameSystem(a: SystemGlass | null, b: SystemGlass | null): boolean {
+  if (a === b) return true;
+  return !!a && !!b && SYSTEM_FIELDS.every((field) => a[field] === b[field]);
+}
+
 /** Whether two materials set the same material uniforms (see the end of `GlassPass.draw`). */
 function sameMaterial(a: Material, b: Material): boolean {
   if (
@@ -360,7 +376,8 @@ function sameMaterial(a: Material, b: Material): boolean {
     a.sheen !== b.sheen ||
     a.hairline !== b.hairline ||
     a.hairlineCap !== b.hairlineCap ||
-    a.dim !== b.dim
+    a.dim !== b.dim ||
+    !sameSystem(a.system ?? null, b.system ?? null)
   )
     return false;
   const at = a.tint;
@@ -395,6 +412,7 @@ interface Bound {
   blend: boolean | null;
   backdrop: WebGLTexture | null;
   frost: WebGLTexture | null;
+  soft: WebGLTexture | null;
   labels: WebGLTexture | null;
 }
 
@@ -432,6 +450,7 @@ export class GlassPass {
     blend: null,
     backdrop: null,
     frost: null,
+    soft: null,
     labels: null,
   };
 
@@ -464,6 +483,7 @@ export class GlassPass {
     gl.uniform1i(u.uFrost, UNIT_FROST);
     gl.uniform1i(u.uLabels, UNIT_LABELS);
     if (u.uBar) gl.uniform1i(u.uBar, UNIT_BAR);
+    if (u.uSoft) gl.uniform1i(u.uSoft, UNIT_SOFT);
     return { program, u, held: unknownUniforms() };
   }
 
@@ -593,6 +613,7 @@ export class GlassPass {
     bound.blend = null;
     bound.backdrop = null;
     bound.frost = null;
+    bound.soft = null;
     bound.labels = null;
     for (const glass of this.programs) if (glass) forgetUniforms(glass.held);
   }
@@ -726,6 +747,10 @@ export class GlassPass {
       const [fx, fy] = d.frost.uvScale;
       gl.uniform4f(u.uLocalToFrost, sx * fx, sy * fy, ox * fx, oy * fy);
     }
+    if (d.soft && u.uLocalToSoft) {
+      const [fx, fy] = d.soft.uvScale;
+      gl.uniform4f(u.uLocalToSoft, sx * fx, sy * fy, ox * fx, oy * fy);
+    }
     if (held.pixel !== d.pixel) {
       gl.uniform1f(u.uPixel, d.pixel);
       held.pixel = d.pixel;
@@ -763,6 +788,12 @@ export class GlassPass {
         gl.uniform1f(u.uInvFrostGamma, 1 / gamma);
         held.frostGamma = gamma;
       }
+    }
+    const soft = d.soft?.texture ?? this.empty;
+    if (bound.soft !== soft) {
+      gl.activeTexture(gl.TEXTURE0 + UNIT_SOFT);
+      gl.bindTexture(gl.TEXTURE_2D, soft);
+      bound.soft = soft;
     }
     const labels = d.labels?.texture ?? this.empty;
     if (bound.labels !== labels) {
@@ -930,6 +961,13 @@ export class GlassPass {
         (shadow?.blur ?? 0) / 2,
         shadow?.spread ?? 0,
       );
+      const s = material.system;
+      if (s) {
+        gl.uniform4f(u.uSystem, 1 + s.panel, s.darken, s.lighten, s.haze);
+        gl.uniform4f(u.uSystemFace, s.white, s.black, s.saturation, s.fill);
+        gl.uniform4f(u.uSystemEdge, s.shade, s.bleed, s.inset, s.cover);
+        gl.uniform1f(u.uSystemDark, s.dark);
+      } else gl.uniform4f(u.uSystem, 0, 0, 0, 0);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

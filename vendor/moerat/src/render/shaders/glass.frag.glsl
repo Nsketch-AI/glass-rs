@@ -95,6 +95,19 @@ uniform vec4 uTint;
 uniform vec4 uShadow;
 uniform float uOpacity;
 
+// The iOS system recipe (core/system.ts). x: 0 when off, else 1 + how much of a panel it is;
+// then how much of the wide blur replaces lighter, darker and all detail.
+uniform vec4 uSystem;
+// white, black, saturation, fill
+uniform vec4 uSystemFace;
+// highlight shade, bleed, inset shade, tint cover
+uniform vec4 uSystemEdge;
+// 1 dark, 0 light, and between while an adaptive surface flips
+uniform float uSystemDark;
+// A narrow blur of the backdrop: the detail a panel lets through. Read only when uSystem.x > 1.
+uniform sampler2D uSoft;
+uniform vec4 uLocalToSoft;
+
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 struct Field {
@@ -483,12 +496,95 @@ float rimPull(float within, float radius) {
 }
 
 #if !defined(GLASS_SLIDER) && !defined(GLASS_SWITCH)
+// iOS regular glass. The recipe, its values and the shape of its bend, inset and rim are ported
+// from UiUi and IPR (https://github.com/ktiays/UiUi, MIT, (c) 2025-2026 ktiays), then tuned
+// against iOS 27. See NOTICE.
+const float SYSTEM_BEND_DEPTH = 20.0;
+// How deep the inset shade reaches.
+const float SYSTEM_EDGE_DEPTH = 22.0;
+
+// A circular bevel's bend: 1 at the edge, 0 from `depth` px inward.
+float bevel(float within, float depth) {
+  float u = clamp(within / depth, 0.0, 1.0);
+  return 1.0 - sqrt(max(u * (2.0 - u), 0.0));
+}
+
+vec3 systemTone(vec3 seen, vec4 tone) {
+  float l = dot(seen, LUMA);
+  return mix(vec3(tone.y + (tone.x - tone.y) * l) + (seen - l) * tone.z, vec3(1.0), tone.w);
+}
+
+// The face at one point. Only the detail bends (`bent`); the wide blur behind it stays put.
+vec3 systemFace(vec2 at, vec2 bent) {
+  // Even a small panel's detail is mostly soft: sharp grain showing through looks dirty.
+  float sharp = 2.0 - uSystem.x;
+  sharp *= sharp;
+  sharp *= sharp;
+  vec3 haze = frostAt(at);
+  vec3 seen = vec3(0.0);
+  if (sharp > 0.02) seen = sharpAt(bent);
+  if (sharp < 1.0) {
+    vec3 soft = textureLod(uSoft, bent * uLocalToSoft.xy + uLocalToSoft.zw, 0.0).rgb;
+    seen = sharp > 0.02 ? mix(soft, seen, sharp) : soft;
+  }
+  vec3 body = uSystem.y * min(seen, haze) + uSystem.z * max(seen, haze) + (1.0 - uSystem.y - uSystem.z) * seen;
+  body = mix(body, haze, uSystem.w);
+  // Hold bright content down before toning it, so white behind dark glass stays readable.
+  body = systemTone(body * (1.0 - uParams.y) * (1.0 - uSystemEdge.x * dot(body, LUMA)), uSystemFace);
+  if (uSystemEdge.y > 0.0) {
+    vec4 tone = mix(vec4(1.0, 0.9, 1.2, 0.0), vec4(0.5, 0.125, 1.0, 0.0), uSystemDark);
+    float l = clamp(dot(body, LUMA), 0.0, 1.0);
+    float weight = mix(l, 1.0 - l, uSystemDark);
+    body = mix(body, systemTone(haze, tone), weight * weight * weight * uSystemEdge.y);
+  }
+  // The system's tint lays a flat layer over the finished glass.
+  body = mix(body, vec3(mix(1.0, 0.125, uSystemDark)), uSystemEdge.w);
+  return clamp(body, 0.0, 1.0);
+}
+
+vec3 systemEdge(vec3 seen, vec2 n, float d, float size) {
+  float depth = -d;
+  if (depth < SYSTEM_EDGE_DEPTH) {
+    // A band of shade cast 8 px down from the edge, so it shows inside the top and the shoulders.
+    float fallen = d - 8.0 * n.y;
+    float band = gaussianEdge((fallen + 4.0) / 5.0) - gaussianEdge(fallen / 5.0);
+    seen *= 1.0 - uSystemEdge.z * clamp(band, 0.0, 1.0);
+  }
+  if (depth < 1.0 + uPixel) {
+    // Light from above and below wraps a little further around larger glass.
+    float spread = cos(radians(80.0 + 10.0 * clamp((size - 96.0) / 96.0, 0.0, 1.0)));
+    float lobe = clamp((abs(dot(n, uLight)) - spread) / (1.0 - spread), 0.0, 1.0);
+    float t = clamp(depth, 0.0, 1.0);
+    float curve = t < 1.0 ? 1.0 - 0.75 * t : 0.0;
+    float within = coverage(depth - 1.0);
+    // The highlight is a brighter, more vivid copy of the glass, not plain white.
+    vec3 vivid = clamp(1.1765 * seen - 0.2645 * dot(seen, LUMA) + 0.147, 0.0, 1.0);
+    seen = mix(seen, vivid, lobe * curve * within);
+  }
+  return seen;
+}
+
+vec3 systemBody(vec2 p, Field f, vec2 at) {
+  float size = 2.0 * max(min(f.h.x, f.h.y), 0.5);
+  float within = max(-f.d, 0.0);
+  float panel = uSystem.x - 1.0;
+  vec2 n = f.n;
+  if (panel > 0.0) {
+    // Panels bend partly towards their middle, which rounds the image under long edges.
+    vec2 rel = (p - f.c) * vec2(1.0, f.h.x / max(f.h.y, 1e-3));
+    vec2 oval = n + rel * inversesqrt(max(dot(rel, rel), 1e-6)) * min(panel * 4.0, 1.0);
+    n = oval * inversesqrt(max(dot(oval, oval), 1e-6));
+  }
+  vec2 bend = n * (min(size * 0.5, 60.0) * bevel(within, min(size * 0.25, SYSTEM_BEND_DEPTH)));
+  return systemFace(at, at - bend);
+}
+
 // A raised tab transmits a little fine detail even on heavily frosted bars.
 float sharpShare(float rim, float tabLift) {
   return clamp(uSharp.x + uSharp.y * rim, 0.08 * tabLift, 1.0);
 }
 
-vec3 bodyColor(vec2 p, Field f, float tabLift) {
+vec3 plainBody(vec2 p, Field f, float tabLift) {
   float within = max(-f.d, 0.0);
   float radius = max(min(f.r, min(f.h.x, f.h.y)), 1.0);
   float pull = rimPull(within, radius);
@@ -517,11 +613,20 @@ vec3 bodyColor(vec2 p, Field f, float tabLift) {
       seen = mix(seen, sharp, share);
     }
   }
-  seen = face(seen * (1.0 - uParams.y));
+  return face(seen * (1.0 - uParams.y));
+}
+
+vec3 bodyColor(vec2 p, Field f, float tabLift) {
+  bool system = uSystem.x > 0.0;
+  vec3 seen;
+  if (system) seen = systemBody(p, f, f.c + (p - f.c) / max(f.magnify, 1e-3));
+  else seen = plainBody(p, f, tabLift);
   if (uTint.a > 0.0) seen = tinted(seen, uTint);
   if (f.tint.a > 0.0) seen = tinted(seen, f.tint);
   seen += (1.0 - seen) * f.light * (uOptics.x > 0.5 ? 0.18 : 0.3);
-  vec3 lit = finish(seen, f.n, f.d);
+  vec3 lit;
+  if (system) lit = systemEdge(seen, f.n, f.d, 2.0 * min(f.h.x, f.h.y));
+  else lit = finish(seen, f.n, f.d);
   // The lens compresses the bar's hairline into a much smaller footprint.
   return mix(lit, seen, 0.22 * tabLift);
 }
@@ -603,18 +708,22 @@ vec4 groundAt(vec2 p, bool includeLabels, float spread, float tabLift) {
   // AA ramp): distance is strictly <= -safeD, so cover = 1, hairline = 0, shadow is occluded,
   // rimPull = 0, and finish is identity. Skip SDF, normal, rimPull, hairline, and finish.
   vec2 inBox = -outBox;
-  float safeD = max(max(SHADE_DEPTH, uOptics.y), 0.8 * uPixel) + 0.0625;
+  float safeD = max(max(SHADE_DEPTH, uSystem.x > 0.0 ? SYSTEM_EDGE_DEPTH : uOptics.y), 0.8 * uPixel) + 0.0625;
   if (uShape[0].z >= 1.0 && min(inBox.x, inBox.y) > safeD) {
     float rMax = max(max(uRadii[0].x, uRadii[0].y), max(uRadii[0].z, uRadii[0].w));
     float reach = rMax * (1.0 + SQUIRCLE);
     if ((inBox.x > rMax && inBox.y > rMax) || inBox.x > reach || inBox.y > reach) {
       vec2 at = uBox[0].xy + (p - uBox[0].xy) / max(uShape[0].y, 1e-3);
-      body = behindAt(at);
-      if (uFrosted == 1) {
-        float share = sharpShare(0.0, tabLift);
-        if (share > 1e-3) body = mix(body, sharpAt(at), share);
+      if (uSystem.x > 0.0) {
+        body = systemFace(at, at);
+      } else {
+        body = behindAt(at);
+        if (uFrosted == 1) {
+          float share = sharpShare(0.0, tabLift);
+          if (share > 1e-3) body = mix(body, sharpAt(at), share);
+        }
+        body = face(body * (1.0 - uParams.y));
       }
-      body = face(body * (1.0 - uParams.y));
       if (uTint.a > 0.0) body = tinted(body, uTint);
       if (uShapeTint[0].a > 0.0) body = tinted(body, uShapeTint[0]);
       body += (1.0 - body) * uShapeLight[0] * (uOptics.x > 0.5 ? 0.18 : 0.3);
@@ -1100,8 +1209,26 @@ vec4 screenOver(vec4 ground, vec3 rgb, float a) {
   return mix(ground, vec4(rgb, 1.0), a);
 }
 
+// The bent edge of a surface whose middle the browser composites: only what the bend, shade and rim
+// light change, laid over that live middle with as little cover as it takes. Where the page can't be
+// read there is nothing to bend, so the browser's own glass shows through instead of a false ring.
+vec4 systemRing(vec2 p, Field f) {
+  vec2 at = f.c + (p - f.c) / max(f.magnify, 1e-3);
+  vec3 under = systemFace(at, at);
+  if (uTint.a > 0.0) under = tinted(under, uTint);
+  if (f.tint.a > 0.0) under = tinted(under, f.tint);
+  vec3 change = bodyColor(p, f, 0.0) - under;
+  // The least alpha that can darken or lighten every channel by `change`.
+  vec3 need = max(-change / max(under, 1.0 / 255.0), change / max(1.0 - under, 1.0 / 255.0));
+  float a = clamp(max(need.r, max(need.g, need.b)), 0.0, 1.0);
+  vec4 ring = vec4(clamp(change + a * under, 0.0, a), a) * (coverage(f.d) * f.alpha);
+  ring.a += hairline(p, f.n, f.d) * f.alpha * (1.0 - ring.a);
+  return ring;
+}
+
 vec4 pickerAt(vec2 p) {
   float bar = shapeDistanceOnly(0, p);
+  bool ringed = uSystem.x > 0.0 && uFrosted == 1;
   float light = 1.0 - uOptics.x;
   float toolbar = light * smoothstep(18.0, 23.0, uBox[0].w);
   // The toolbar's smoothed dimming value also tracks how much
@@ -1109,6 +1236,7 @@ vec4 pickerAt(vec2 p) {
   float brightRail = toolbar * (1.0 - smoothstep(0.0, 0.12, uParams.y));
   float selected;
   vec4 result = pillsAt(p, selected);
+  if (ringed && bar > -SYSTEM_EDGE_DEPTH && bar < 2.0) result += systemRing(p, shapeField(0, p)) * (1.0 - result.a);
   float d = 1e5;
   float lift = 0.0;
   float cover = 0.0;
@@ -1183,15 +1311,17 @@ vec4 pickerAt(vec2 p) {
   float lip = coverage(bent) * (0.23 * (1.0 - smoothstep(0.0, 1.2, -bent))
                               + 0.05 * (1.0 - smoothstep(0.0, 3.5, -bent)));
   float outline = 1.0 - smoothstep(0.0, 1.68 * hair, abs(bent - 0.23));
+  // The bent edge already carries the resting rim. Only a lifted lens reshapes it.
+  float railed = ringed ? lift : 1.0;
   // Refract the live frame across the resting rim, never over the flat face.
-  if (abs(bar + 0.8) < 1.2 && lift < 1.0) {
+  if (!ringed && abs(bar + 0.8) < 1.2 && lift < 1.0) {
     vec2 inward = shapeField(0, p).n * (2.4 + 10.0 * lip);
     float bend = (1.0 - smoothstep(0.0, 1.2, abs(bar + 0.8))) * (1.0 - lift);
     result = screenOver(result, sharpAt(p - inward), bend * mix(0.05, 0.22, uOptics.x));
   }
   float rimInk = mix(mix(0.43, 0.045, vertical), mix(0.64, 0.028, vertical), uOptics.x);
-  result = screenOver(result, vec3(0.0), outline * rimInk);
-  result = screenOver(result, vec3(1.0), lip * vertical * mix(1.65, 1.0, uOptics.x) * (1.0 - light * lift));
+  result = screenOver(result, vec3(0.0), outline * rimInk * railed);
+  result = screenOver(result, vec3(1.0), railed * lip * vertical * mix(1.65, 1.0, uOptics.x) * (1.0 - light * lift));
 
   // Restrict the spectral catchlight to the intersection of the raised rim
   // and the track. Sampling displaced red and blue video here causes a

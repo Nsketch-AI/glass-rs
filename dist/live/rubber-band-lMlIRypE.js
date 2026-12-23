@@ -65,11 +65,6 @@ var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-p
   color:white;background:var(--lg-icon-fill);box-shadow:none;
   -webkit-backdrop-filter:var(--lg-icon-filter);backdrop-filter:var(--lg-icon-filter)
 }
-/* The canvas includes shadow bleed. Size the mask from the button so only
-   a hairline of the reflection shows at the top and bottom. */
-[data-lg-icon-button=live]>[data-lg-canvas]{
-  mask-image:radial-gradient(ellipse calc(var(--lg-icon-size) * .5) calc(var(--lg-icon-size) * .48),rgb(0 0 0 / .08) 98%,#000 100%)
-}
 :where([data-lg-button-face]){display:inline-flex;align-items:inherit;justify-content:inherit;gap:inherit;min-width:0}
 /* Keep the DOM thumb visible while there is no lens to replace it. */
 :where(:not([data-lg-entered])>[data-lg-thumb-face]){opacity:1!important}
@@ -636,188 +631,30 @@ function k(e) {
 	return e === "clear" ? 0 : e === "tinted" ? 1 : e === void 0 || e === "default" || !Number.isFinite(e) ? .5 : O(e);
 }
 //#endregion
-//#region vendor/moerat/src/core/ios.ts
-function A(e, t, n, r) {
-	return n + (e < .5 ? t - n : r - n) * Math.abs(2 * e - 1);
-}
-function j(e, t, n, r, i) {
-	return e <= .5 ? t + (n - t) * (e / .5) : e < .8 ? n + (r - n) * ((e - .5) / .3) : e === .8 ? r : i + (r - i) * ((1 - e) / .2);
-}
-function M(e) {
-	return j(e, .76, .3, .1, 0);
-}
-function N(e) {
-	let t = k(e), n = j(t, 67, 73, 57, 49);
-	return {
-		"--lg-icon-fill": `rgb(${n} ${n} ${n} / ${j(t, .41, .41, .64, .71)})`,
-		"--lg-icon-filter": `blur(18px) saturate(1.55) brightness(1.36) opacity(${1 - M(t)})`
-	};
-}
-function P(e, t, n) {
-	let r = Math.max(0, Math.min(1, (128 - n) / 84)) * (t > .5 ? 1.5 - t : 1), i = e ? 32 : A(t, 103, 135, 183) - 3 * r, a = e ? A(t, 123, 116, 76) + 18 * r : A(t, 185, 201, 222) - 6 * r, o = e ? A(t, 146, 121, 83) + 64 * r : 254 - r, s = (o - i) / 255, c = 128 / 255, l = ((a - i) / 128 - s) / (1 - c), u = l > s ? c / (1 - Math.sqrt((o - a) / (o - i))) : 1, d = u < 1 ? s / (u * u) : l;
-	return {
-		lift: i / 255,
-		gain: u < 1 ? 2 * s / u : s + d,
-		curve: d,
-		frost: A(t, 6, 10, 17),
-		saturation: e ? A(t, 1.08, .91, .48) + .12 * r : A(t, 1.08, .91, .51)
-	};
-}
-var F = {
-	picker: {
-		dark: [
-			[
-				52,
-				128,
-				167
-			],
-			[
-				52,
-				128,
-				167
-			],
-			[
-				52,
-				128,
-				166
-			],
-			[
-				49,
-				106,
-				135
-			],
-			[
-				52,
-				90,
-				109
-			]
-		],
-		light: [
-			[
-				106,
-				170,
-				234
-			],
-			[
-				120,
-				177,
-				234
-			],
-			[
-				133,
-				184,
-				234
-			],
-			[
-				153,
-				193,
-				234
-			],
-			[
-				169,
-				203,
-				234
-			]
-		]
-	},
-	glass: {
-		dark: [
-			[
-				32,
-				132,
-				183
-			],
-			[
-				32,
-				132,
-				183
-			],
-			[
-				32,
-				132,
-				183
-			],
-			[
-				28,
-				103,
-				141
-			],
-			[
-				32,
-				82,
-				107
-			]
-		],
-		light: [
-			[
-				105,
-				179,
-				251
-			],
-			[
-				121,
-				186,
-				251
-			],
-			[
-				136,
-				193,
-				251
-			],
-			[
-				158,
-				204,
-				251
-			],
-			[
-				178,
-				215,
-				251
-			]
-		]
-	}
-};
-function I(e, t, n, r) {
-	let i = F[t][e ? "light" : "dark"], a = Math.min(3, Math.floor(n * 4)), o = i[a][r];
-	return o + (i[a + 1][r] - o) * (n * 4 - a);
-}
-function L(e, t, n, r, i = "picker") {
-	let a = k(n), o = i === "toolbar" ? "glass" : i, s = I(e, o, a, 0), c = I(e, o, a, 1), l = i === "toolbar" && e, u = 1 - ((l ? 254 : I(e, o, a, 2)) - s) / 255, d = s / u, f = M(a), p, m, h;
-	if (!e && i === "glass") {
-		let e = 1.42;
-		p = (e - f) / (1 - f), m = (1.92 - f) / (e - f), h = 13;
-	} else p = (c - s) / 128 / (1 - u), h = l ? A(a, 3, 4.5, 11) : e ? A(a, 4, 8, 15) : A(a, 5, 10, 16), m = l ? A(a, 2.55, 2.25, 1.15) : o === "glass" ? A(a, 1.2, 1.03, .6) : e ? A(a, 1.6, 1.74, 1.04) : A(a, 1.33, 1.33, .87);
-	return {
-		"--lg-track-tint": r ? `color-mix(in srgb, ${r} ${e ? 90 : 66}%, transparent)` : "transparent",
-		"--lg-track-fill": t ? `rgba(${d},${d},${d + (o === "glass" ? 0 : e ? 1 : 3) / u},${u})` : "rgba(120,120,128,.24)",
-		"--lg-track-filter": t ? `blur(${h}px) saturate(${m}) brightness(${p}) opacity(${1 - f})` : "blur(8px)"
-	};
-}
-//#endregion
 //#region vendor/moerat/src/motion/range.ts
-var R = (e, t, n) => Math.min(Math.max(e, t), n);
-function z(e, { min: t, max: n, step: r }) {
+var A = (e, t, n) => Math.min(Math.max(e, t), n);
+function j(e, { min: t, max: n, step: r }) {
 	if (!(n > t)) return t;
-	let i = R(e, t, n);
+	let i = A(e, t, n);
 	if (r > 0) {
 		i = t + Math.round((i - t) / r) * r;
 		let e = (String(r).split(".")[1] ?? "").length;
-		i = R(Number(i.toFixed(e)), t, n);
+		i = A(Number(i.toFixed(e)), t, n);
 	}
 	return i;
 }
-var B = (e, { min: t, max: n }) => n > t ? R((e - t) / (n - t), 0, 1) : 0, V = (e, t, n) => z(n.min + (t > 0 ? R(e / t, 0, 1) : 0) * (n.max - n.min), n);
+var M = (e, { min: t, max: n }) => n > t ? A((e - t) / (n - t), 0, 1) : 0, N = (e, t, n) => j(n.min + (t > 0 ? A(e / t, 0, 1) : 0) * (n.max - n.min), n);
 //#endregion
 //#region vendor/moerat/src/core/rubber-band.ts
-function H(e, t, n = .55) {
+function P(e, t, n = .55) {
 	return !(t > 0) || e === 0 ? 0 : Math.sign(e) * (1 - 1 / (Math.abs(e) * n / t + 1)) * t;
 }
-function U(e, t, n, r, i = n) {
+function F(e, t, n, r, i = n) {
 	let a = e.x < t.x ? e.x - t.x : e.x > t.x + t.width ? e.x - t.x - t.width : 0, o = e.y < t.y ? e.y - t.y : e.y > t.y + t.height ? e.y - t.y - t.height : 0;
 	return {
-		x: H(a, n, r),
-		y: H(o, i, r)
+		x: P(a, n, r),
+		y: P(o, i, r)
 	};
 }
 //#endregion
-export { p as C, s as D, i as E, f as S, c as T, l as _, B as a, h as b, P as c, S as d, x as f, E as g, D as h, V as i, L as l, C as m, U as n, N as o, w as p, z as r, M as s, H as t, k as u, d as v, m as w, v as x, u as y };
+export { s as C, i as S, v as _, M as a, m as b, x as c, D as d, E as f, h as g, u as h, N as i, w as l, d as m, F as n, k as o, l as p, j as r, S as s, P as t, C as u, f as v, c as x, p as y };

@@ -12,6 +12,7 @@ import type {
 import { Atlas } from "./atlas";
 import { DisplayList, surfaceScale } from "./display-list";
 import { FrostCache, type Frost } from "./frost";
+import { SYSTEM_FIELDS, SYSTEM_SOFT_SIGMA } from "../core/system";
 import { frostReach, frostSigma } from "./read-bounds";
 import {
   abortProgram,
@@ -138,6 +139,7 @@ interface Job {
   readonly region: Box;
   readonly backdrop: Target;
   readonly frost: Frost | null;
+  readonly soft: Frost | null;
   readonly labels: { texture: WebGLTexture; map: readonly [number, number, number, number] } | null;
   /** Its backdrop's and frost's order of first use this frame (-1: no frost), to sort by. */
   readonly backdropKey: number;
@@ -155,6 +157,8 @@ interface MaterialFacts {
   /** Frost sigma rounded to half px (0: none), its gamma, and how far past a read it reaches. */
   readonly sigma: number;
   readonly gamma: number;
+  /** The narrow blur a system panel also reads (0: none). */
+  readonly softSigma: number;
   readonly frostReach: number;
   /** How far the shadow reaches past a body, CSS px (0: no shadow). */
   readonly shadowReach: number;
@@ -191,6 +195,8 @@ interface Plan {
   readonly read: Box;
   /** Screen CSS px the backdrop must be valid over (reads plus the frost's reach). */
   readonly paint: Box;
+  /** Where other glass has to be drawn first for this to read it. */
+  readonly near: Box;
   /** Screen CSS px the surface's canvas covers. */
   readonly footprint: Box;
   /** Frost sigma rounded to half px (0: none). */
@@ -550,7 +556,7 @@ export class Renderer {
       for (let other = 0; other < index; other += 1) {
         const below = plans[other];
         if (!below || below.surface.rank >= plan.surface.rank || below.level < level) continue;
-        if (intersects(below.footprint, plan.paint) || intersects(plan.footprint, below.paint))
+        if (intersects(below.footprint, plan.near) || intersects(plan.footprint, below.near))
           level = below.level + 1;
       }
       plan.level = level;
@@ -619,10 +625,13 @@ export class Renderer {
     for (const plan of plans) {
       const level = levels[plan.level];
       if (!level || plan.sigma <= 0) continue;
-      const id = frostId(level, plan.sigma, plan.gamma);
-      const boxes = frostNeed.get(id);
-      if (boxes) boxes.push(plan.read);
-      else frostNeed.set(id, [plan.read]);
+      for (const sigma of [plan.sigma, plan.facts.material.softSigma]) {
+        if (sigma <= 0) continue;
+        const id = frostId(level, sigma, plan.gamma);
+        const boxes = frostNeed.get(id);
+        if (boxes) boxes.push(plan.read);
+        else frostNeed.set(id, [plan.read]);
+      }
     }
     // What each placeholder shows depends only on the page where it reads and on the lower
     // surfaces that overlap that region (with everything they depend on in turn): a lens gliding
@@ -634,7 +643,7 @@ export class Renderer {
       hash.exact(this.list.pageStamp(plan.paint, this.lastOffsets));
       for (const lower of plans) {
         if (lower === plan) break;
-        if (lower.surface.rank < plan.surface.rank && intersects(lower.footprint, plan.paint))
+        if (lower.surface.rank < plan.surface.rank && intersects(lower.footprint, plan.near))
           hash.pair(lower.lo, lower.hi);
       }
       hash.finish();
@@ -712,10 +721,10 @@ export class Renderer {
     // 2-4, level by level.
     const frosts = this.frosts;
     frosts.clear();
-    const frostFor = (plan: Plan, level: Level): Frost | null => {
-      if (plan.sigma <= 0) return null;
+    const frostFor = (plan: Plan, level: Level, sigma: number): Frost | null => {
+      if (plan.sigma <= 0 || sigma <= 0) return null;
       // One frost per backdrop, sigma and gamma, made at once for every surface reading it.
-      const id = frostId(level, plan.sigma, plan.gamma);
+      const id = frostId(level, sigma, plan.gamma);
       let frost = frosts.get(id);
       if (!frost) {
         const at = performance.now();
@@ -724,7 +733,7 @@ export class Renderer {
         frost = gpu.frost.ensure(
           level.key,
           { target, signature: level.signature, valid: level.layer.valid },
-          plan.sigma,
+          sigma,
           plan.gamma,
           frostNeed.get(id) ?? [plan.read],
           viewport,
@@ -778,7 +787,8 @@ export class Renderer {
         const height = region[3] - region[1];
         if (width !== plan.width || height !== plan.height) timings.partial += 1;
         timings.pixels += width * height;
-        const frost = frostFor(plan, level);
+        const frost = frostFor(plan, level, plan.sigma);
+        const soft = frostFor(plan, level, plan.facts.material.softSigma);
         started = performance.now();
         let spot = spots.get(plan) ?? overflow.place(width, height);
         if (!spot) {
@@ -801,6 +811,7 @@ export class Renderer {
           region,
           backdrop: target,
           frost,
+          soft,
           labels,
           backdropKey: this.textureKey(target.texture),
           frostKey: frost ? this.textureKey(frost.texture) : -1,
@@ -1096,7 +1107,7 @@ export class Renderer {
     scale: number,
     view: Box,
     viewport: { readonly width: number; readonly height: number },
-    frostFor: (plan: Plan, level: Level) => Frost | null,
+    frostFor: (plan: Plan, level: Level, sigma: number) => Frost | null,
   ): void {
     const layer = level.layer;
     const source = below?.layer.target;
@@ -1118,14 +1129,15 @@ export class Renderer {
     }
     // Frost and labels are made before the layer is touched, so drawing into it is one pass, and
     // only for the surfaces drawn into it.
-    const prepared: { plan: Plan; labels: Job["labels"]; frost: Frost | null }[] = [];
+    const prepared: Pick<Job, "plan" | "labels" | "frost" | "soft">[] = [];
     for (const plan of lower) {
       if (!regions.some(({ region }) => intersects(plan.footprint, region))) continue;
       const slot = this.slots.get(plan.surface.id);
       prepared.push({
         plan,
         labels: slot ? this.labelsFor(gpu, plan, slot, scale) : null,
-        frost: frostFor(plan, below),
+        frost: frostFor(plan, below, plan.sigma),
+        soft: frostFor(plan, below, plan.facts.material.softSigma),
       });
     }
     for (const { region, pixels } of regions) {
@@ -1164,7 +1176,7 @@ export class Renderer {
       gpu.glass.beginBatch();
       if (disjoint) {
         const owners: number[] = [];
-        for (const { plan, labels, frost } of prepared) {
+        for (const { plan, labels, frost, soft } of prepared) {
           if (!intersects(plan.footprint, region)) continue;
           const surface = plan.surface;
           const [kx, ky] = plan.scale;
@@ -1190,6 +1202,7 @@ export class Renderer {
             backdrop: source.texture,
             viewport,
             frost,
+            soft,
             labels,
             blend: true,
             opacity: surface.opacity,
@@ -1209,7 +1222,7 @@ export class Renderer {
           );
         }
       } else {
-        for (const { plan, labels, frost } of prepared) {
+        for (const { plan, labels, frost, soft } of prepared) {
           if (!intersects(plan.footprint, region)) continue;
           const surface = plan.surface;
           const [kx, ky] = plan.scale;
@@ -1235,6 +1248,7 @@ export class Renderer {
             backdrop: source.texture,
             viewport,
             frost,
+            soft,
             labels,
             blend: true,
             opacity: surface.opacity,
@@ -1354,7 +1368,7 @@ export class Renderer {
    */
   private drawPlaceholder(
     gpu: Gpu,
-    { plan, x, y, region, backdrop, frost, labels }: Job,
+    { plan, x, y, region, backdrop, frost, soft, labels }: Job,
     viewport: { readonly width: number; readonly height: number },
   ): void {
     const surface = plan.surface;
@@ -1399,6 +1413,7 @@ export class Renderer {
       backdrop: backdrop.texture,
       viewport,
       frost,
+      soft,
       labels,
       blend: false,
       opacity: 1,
@@ -1562,9 +1577,9 @@ function planSurface(surface: SurfaceFrame, facts: Facts, view: Box, dpr: number
   const scale = surfaceScale(surface);
   const read = intersect(toScreen(surface, scale, facts.shapes.read), view);
   const { gamma, frostReach } = facts.material;
-  // The browser supplies the filtered face. The picker shader samples
-  // sharp video only, so a second blur and its padded reads are redundant.
-  const sigma = facts.shapes.set.shapes[0]?.nativeTrack ? 0 : facts.material.sigma;
+  // Where the browser supplies the filtered face, only the system's bent edge needs a blur.
+  const native = !!facts.shapes.set.shapes[0]?.nativeTrack;
+  const sigma = native && !facts.material.material.system ? 0 : facts.material.sigma;
   // Frost reaches 2.5 sigma and a cell past what glass reads (see frost.ts).
   const paint = sigma > 0 ? intersect(expand(read, frostReach), view) : read;
   const [top, right, bottom, left] = surface.bleed;
@@ -1585,6 +1600,8 @@ function planSurface(surface: SurfaceFrame, facts: Facts, view: Box, dpr: number
     scale,
     read,
     paint,
+    // That edge is too thin for a neighbor's blur to show, so it isn't worth a layer of its own.
+    near: native ? read : paint,
     footprint,
     sigma,
     gamma,
@@ -1633,6 +1650,7 @@ function materialFacts(material: Material): MaterialFacts {
     wholeHi: part.hi,
     sigma,
     gamma: frostGamma(material),
+    softSigma: material.system && material.system.panel > 0 ? SYSTEM_SOFT_SIGMA : 0,
     frostReach: frostReach(sigma),
     shadowReach:
       shadow && shadow.color[3] > 0
@@ -1963,6 +1981,8 @@ function hashMaterial(h: Hash, material: Material): void {
   h.json(material.dim);
   hashShadow(h, material.shadow);
   h.optional(material.lightAngle);
+  h.flag(!!material.system);
+  if (material.system) for (const field of SYSTEM_FIELDS) h.json(material.system[field]);
 }
 
 function hashShadow(h: Hash, shadow: BoxShadow | null | undefined): void {

@@ -1,4 +1,4 @@
-import { iosFace, iosDetail } from "./ios";
+import { SYSTEM_FROST, systemGlass } from "./system";
 import { tintAmountOf, type TintAmount } from "./tint";
 export { tintAmountOf, type TintAmount } from "./tint";
 import type { Appearance, BoxShadow, Material, MaterialKind, Rgba } from "../protocol";
@@ -111,17 +111,17 @@ export function resolveMaterial(options: MaterialOptions): Material {
   // The amount moves the face around the default (its middle): towards less frost and a fainter
   // face at the clear end, more frost and a stronger face at the tinted end.
   const amount = tintAmountOf(options.tintAmount);
-  const face = ios ? iosFace(dark, amount, shorter) : FACE[appearance];
-  const t = ios ? 0 : amount - 0.5;
+  const face = FACE[appearance];
+  const t = amount - 0.5;
   const range = 1 - (dark ? 0.3 : 0.5) * t;
   return {
     kind,
     appearance,
-    frost: face.frost * (1 + 0.8 * t),
+    frost: ios ? SYSTEM_FROST : face.frost * (1 + 0.8 * t),
     ...RIM,
     // The bend without color fringes: those are clear glass's.
     dispersion: 0,
-    sharp: ios ? iosDetail(amount) : 0,
+    sharp: 0,
     rimSharp: 0,
     lift: dark ? face.lift : clamp01(face.lift * (1 + 0.5 * t)),
     // Scale the whole curve so that increasing tint can't invert the highlights.
@@ -129,12 +129,14 @@ export function resolveMaterial(options: MaterialOptions): Material {
     curve: face.curve * range,
     saturation: face.saturation * (1 - 0.4 * t),
     ...lighting,
+    // The system draws its own rim. These still light an iOS lens or thumb.
     shine: ios ? 0.17 : dark ? 0.275 : 0.198,
     sheen: ios ? 0.048 : lighting.sheen,
     hairline: dark ? 0.46 : 0.38,
     tint,
     dim: 0,
     shadow,
+    system: ios ? systemGlass(dark, panelAmount(shorter), amount) : null,
   };
 }
 

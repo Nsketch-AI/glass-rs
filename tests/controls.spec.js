@@ -142,12 +142,12 @@ test("only standalone regular segments use a separate backdrop", async ({ page }
 
 test("a local tint updates, accepts zero and returns to the scene without retinting siblings", async ({ page }) => {
   await page.addInitScript(() => {
-    window.frost = {};
+    window.haze = {};
     const post = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function (m, ...args) {
       if (m.type === "frame") {
         for (const { size, material } of m.surfaces) {
-          if (material) window.frost[size.width] = Number(material.frost.toFixed(2));
+          if (material) window.haze[size.width] = Number(material.system.haze.toFixed(2));
         }
       }
       return post.call(this, m, ...args);
@@ -155,13 +155,13 @@ test("a local tint updates, accepts zero and returns to the scene without retint
   });
   await openFeed(page);
   const local = page.getByRole("button", { name: "Local" });
-  const frost = () => page.evaluate(() => [80, 100, 120, 140].map(width => window.frost[width]));
-  await expect.poll(frost).toEqual([14.2, 17, 14.2, 14.2]);
+  const haze = () => page.evaluate(() => [80, 100, 120, 140].map(width => window.haze[width]));
+  await expect.poll(haze).toEqual([0.84, 1, 0.84, 0.84]);
   await expect(local).not.toHaveAttribute("tintamount");
   await local.tap();
-  await expect.poll(frost).toEqual([6, 17, 6, 6]);
+  await expect.poll(haze).toEqual([0, 1, 0, 0]);
   await local.tap();
-  await expect.poll(frost).toEqual([17, 17, 17, 10]);
+  await expect.poll(haze).toEqual([1, 1, 1, 0.5]);
 });
 
 test("rapid controlled selection reversals keep the same video playing and labels still", async ({ page }) => {
@@ -216,24 +216,59 @@ test("dark fallback glass keeps a soft rim when the worker is unavailable", asyn
   }
 });
 
+/** What the canvas covers of the browser's own glass: its middle, and anything down its center. */
+const canvasAlpha = (canvas) => canvas.evaluate(el => {
+  const c = document.createElement("canvas");
+  c.width = el.width;
+  c.height = el.height;
+  const ctx = c.getContext("2d");
+  ctx.drawImage(el, 0, 0);
+  const column = ctx.getImageData(Math.floor(el.width / 2), 0, 1, el.height).data;
+  const center = column[4 * Math.floor(el.height / 2) + 3];
+  return { center, rim: column.some((value, i) => i % 4 === 3 && value > 0) };
+});
+
 test("the composer keeps a transparent canvas center and a rendered rim over video", async ({ page }) => {
   await openFeed(page);
   const panel = page.getByText("Surface", { exact: true });
   await expect(panel).toHaveAttribute("data-lg-entered", "");
   const canvas = panel.locator("canvas[data-lg-canvas]");
-  const alpha = () => canvas.evaluate(el => {
+  const alpha = () => canvasAlpha(canvas);
+  await expect.poll(alpha).toEqual({ center: 0, rim: true });
+  await page.getByRole("button", { name: "Local" }).tap();
+  await expect.poll(alpha).toEqual({ center: 255, rim: true });
+});
+
+test("the bent edge follows the page behind it and adds no ring over a flat one", async ({ page }) => {
+  await openFeed(page);
+  // An unreadable page reaches the glass as one flat color, like this one.
+  await page.locator("video").evaluate(video => { video.style.visibility = "hidden"; });
+  // With no tint, the glass lets through enough detail to see it bend.
+  await page.getByRole("button", { name: "Local" }).tap();
+  const canvas = page.getByRole("button", { name: "Menu" }).locator("[data-lg-canvas]");
+  await expect.poll(() => canvasAlpha(canvas)).toEqual({ center: 0, rim: true });
+  // The most the canvas covers 3 to 8 px inside the 40 px button's top edge, past the rim light.
+  const cover = () => canvas.evaluate(el => {
     const c = document.createElement("canvas");
     c.width = el.width;
     c.height = el.height;
     const ctx = c.getContext("2d");
     ctx.drawImage(el, 0, 0);
-    const column = ctx.getImageData(Math.floor(el.width / 2), 0, 1, el.height).data;
-    const center = column[4 * Math.floor(el.height / 2) + 3];
-    return { center, rim: column.some((value, i) => i % 4 === 3 && value > 0) };
+    const { data } = ctx.getImageData(Math.floor(el.width / 2), Math.floor(el.height / 2) - 17, 1, 6);
+    return Math.max(...data.filter((_, i) => i % 4 === 3));
   });
-  await expect.poll(alpha).toEqual({ center: 0, rim: true });
-  await page.getByRole("button", { name: "Local" }).tap();
-  await expect.poll(alpha).toEqual({ center: 255, rim: true });
+  expect(await cover()).toBeLessThan(30);
+  // Black stripes on the light page, measured from the button because fonts move it.
+  await page.getByRole("button", { name: "Menu" }).evaluate(button => {
+    const video = document.querySelector("video");
+    const top = button.getBoundingClientRect().top - video.getBoundingClientRect().top;
+    for (let y = top + 2; y < top + 40; y += 12) {
+      const stripe = document.createElement("div");
+      stripe.style.cssText = `position:absolute;left:0;top:${y}px;width:100%;height:6px;background:black`;
+      video.after(stripe);
+    }
+  });
+  await expect.poll(cover, { timeout: 10_000 }).toBeGreaterThan(60);
 });
 
 test("round buttons use local tint, accept zero and inherit the scene again", async ({ page }) => {
@@ -246,7 +281,8 @@ test("round buttons use local tint, accept zero and inherit the scene again", as
   await expect(menu).toHaveCSS("height", "40px");
   await expect(menu).toHaveCSS("background-color", "rgba(57, 57, 57, 0.64)");
   await expect(menu).toHaveCSS("backdrop-filter", "blur(18px) saturate(1.55) brightness(1.36) opacity(0.9)");
-  await expect(menu.locator("[data-lg-canvas]")).toHaveCSS("mask-image", /radial-gradient/);
+  // The bent edge is drawn over the browser's own fill and never covers its middle.
+  await expect.poll(() => canvasAlpha(menu.locator("[data-lg-canvas]"))).toEqual({ center: 0, rim: true });
   await local.tap();
   await expect(menu).toHaveCSS("backdrop-filter", /opacity\(0.24\)/);
   await expect(menu).toHaveCSS("opacity", "1");

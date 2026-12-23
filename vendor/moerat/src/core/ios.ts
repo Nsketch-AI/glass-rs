@@ -37,38 +37,6 @@ export function darkIconStyle(amount?: TintAmount): CSSProperties {
   } as CSSProperties;
 }
 
-export function iosFace(dark: boolean, t: number, shortSide: number) {
-  // A 44 pt button transmits more light than a 128 pt sheet. Blend by the
-  // smaller dimension to keep a resizing or morphing surface continuous.
-  const small = Math.max(0, Math.min(1, (128 - shortSide) / (128 - 44)));
-  const correction = small * (t > 0.5 ? 1.5 - t : 1);
-  const black = dark ? 32 : sample(t, 103, 135, 183) - 3 * correction;
-  const gray = dark
-    ? sample(t, 123, 116, 76) + 18 * correction
-    : sample(t, 185, 201, 222) - 6 * correction;
-  const white = dark
-    ? sample(t, 146, 121, 83) + 64 * correction
-    : 254 - correction;
-  // Fit a quadratic through the three swatches. Clamp beyond the peak so
-  // lighter content cannot turn the face darker.
-  const delta = (white - black) / 255;
-  const m = 128 / 255;
-  const fit = ((gray - black) / 128 - delta) / (1 - m);
-  // If a quadratic turns before white, fit its vertex to the white swatch.
-  const peak =
-    fit > delta ? m / (1 - Math.sqrt((white - gray) / (white - black))) : 1;
-  const curve = peak < 1 ? delta / (peak * peak) : fit;
-  return {
-    lift: black / 255,
-    gain: peak < 1 ? (2 * delta) / peak : delta + curve,
-    curve,
-    frost: sample(t, 6, 10, 17),
-    saturation: dark
-      ? sample(t, 1.08, 0.91, 0.48) + 0.12 * correction
-      : sample(t, 1.08, 0.91, 0.51),
-  };
-}
-
 // Measured on iOS 27 in the native MaterialSamples card. A SwiftUI picker
 // adds an inline rail on top of the glass capsule. Its black floor is 52
 // instead of 32 in dark mode, even at the high end of the system tint slider.

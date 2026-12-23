@@ -14,7 +14,8 @@
     "tsconfig.json",
     "Cargo.lock",
     "vendor/moerat",
-    "tsconfig.live.json"
+    "tsconfig.live.json",
+    "NOTICE"
   ],
   "exports": {
     ".": {
