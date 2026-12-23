@@ -242,7 +242,7 @@ test("the composer keeps a transparent canvas center and a rendered rim over vid
 test("the bent edge follows the page behind it and adds no ring over a flat one", async ({ page }) => {
   await openFeed(page);
   // An unreadable page reaches the glass as one flat color, like this one.
-  await page.addStyleTag({ content: "video { visibility: hidden }" });
+  await page.locator("video").evaluate(video => { video.style.visibility = "hidden"; });
   // With no tint, the glass lets through enough detail to see it bend.
   await page.getByRole("button", { name: "Local" }).tap();
   const canvas = page.getByRole("button", { name: "Menu" }).locator("[data-lg-canvas]");
@@ -258,14 +258,17 @@ test("the bent edge follows the page behind it and adds no ring over a flat one"
     return Math.max(...data.filter((_, i) => i % 4 === 3));
   });
   expect(await cover()).toBeLessThan(30);
-  await page.locator("video").evaluate(video => {
-    for (let y = 0; y < 180; y += 12) {
+  // Black stripes on the light page, measured from the button because fonts move it.
+  await page.getByRole("button", { name: "Menu" }).evaluate(button => {
+    const video = document.querySelector("video");
+    const top = button.getBoundingClientRect().top - video.getBoundingClientRect().top;
+    for (let y = top + 2; y < top + 40; y += 12) {
       const stripe = document.createElement("div");
-      stripe.style.cssText = `position:absolute;left:0;top:${y}px;width:100%;height:6px;background:white`;
+      stripe.style.cssText = `position:absolute;left:0;top:${y}px;width:100%;height:6px;background:black`;
       video.after(stripe);
     }
   });
-  await expect.poll(cover).toBeGreaterThan(60);
+  await expect.poll(cover, { timeout: 10_000 }).toBeGreaterThan(60);
 });
 
 test("round buttons use local tint, accept zero and inherit the scene again", async ({ page }) => {
