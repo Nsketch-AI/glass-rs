@@ -351,3 +351,36 @@ test("on a phone a playing video doesn't hold the frame loop on", async ({ page 
   await video.evaluate(v => { v.playbackRate = 4; });
   expect((await quietly(page)).taken).toBeLessThanOrEqual(26);
 });
+
+// The loop ticks up to 120 times a second, and anything that changed used to get a frame of its
+// own: a phone that paints 60 drew the glass again for a page that hadn't moved.
+test("on a phone scrolling draws the glass once per step", async ({ page }) => {
+  await openPhoneFeed(page);
+  const drawn = await page.evaluate(async () => {
+    const paint = () => new Promise(requestAnimationFrame);
+    // Content behind the control that changes between the steps.
+    const behind = document.createElement("div");
+    behind.style.cssText = "position:absolute;inset:0;z-index:0";
+    document.querySelector("video").after(behind);
+    document.body.append(Object.assign(document.createElement("div"), { style: "height: 4000px" }));
+    let hue = 0;
+    const change = () => (behind.style.background = `hsl(${(hue += 40)} 80% 50%)`);
+    const beat = setInterval(change, 7);
+    let extra = 0;
+    for (let step = 0; step < 90; step += 1) {
+      window.frames = 0;
+      scrollBy(0, step % 40 < 20 ? 4 : -4);
+      await paint();
+      if (step >= 20) extra += Math.max(0, window.frames - 1);
+    }
+    clearInterval(beat);
+    // The last change, made as the page stops, isn't left waiting for a step that never comes.
+    await paint();
+    window.frames = 0;
+    change();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    return { extra, last: window.frames };
+  });
+  expect(drawn.extra).toBeLessThan(8);
+  expect(drawn.last).toBeGreaterThan(0);
+});

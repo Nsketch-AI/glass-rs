@@ -80,6 +80,8 @@ export class Atlas {
   // A frame keeps its full coordinate space. Only the texels the glass
   // reads are resident. Scrolling a paused video can expose new texels.
   private readonly live = new Map<number, Box[]>();
+  /** Where each live frame was on screen when last sampled. */
+  private readonly sampledAt = new Map<number, readonly [number, number]>();
   private pages: (Page | null)[] = [];
   private pageSize: number;
   private maxSize: number;
@@ -156,9 +158,15 @@ export class Atlas {
       ? sampledTexels(item, dx, dy, reads, scale, width, height)
       : [[0, 0, width, height]];
     const gl = this.gl;
+    const from = this.sampledAt.get(id);
+    const moving = !!from && (from[0] !== dx || from[1] !== dy);
+    if (!from || moving) this.sampledAt.set(id, [dx, dy]);
     let pixels = 0;
-    for (const box of boxes) {
-      if (covers(valid, box)) continue;
+    for (const read of boxes) {
+      if (covers(valid, read)) continue;
+      // Scrolling past the glass, every step reads a little further. Taking the whole picture at
+      // the first of them is one upload instead of one for each.
+      const box: Box = moving ? [0, 0, width, height] : read;
       const [x, y, right, bottom] = box;
       gl.bindTexture(gl.TEXTURE_2D, page.texture);
       gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x);
@@ -171,7 +179,7 @@ export class Atlas {
         gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
       }
       pixels += (right - x) * (bottom - y);
-      valid = joinExact(valid.length < 12 ? valid : [], box);
+      valid = moving ? [box] : joinExact(valid.length < 12 ? valid : [], box);
       this.live.set(id, valid);
     }
     return pixels;
@@ -184,6 +192,7 @@ export class Atlas {
     if (entry.placement) this.free(entry.placement);
     this.entries.delete(id);
     this.live.delete(id);
+    this.sampledAt.delete(id);
     this.dropped.delete(id);
   }
 
