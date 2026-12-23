@@ -260,13 +260,13 @@ function he(e, t, n = !1) {
 //#endregion
 //#region vendor/moerat/src/react/scene.tsx
 var ge = null, Q = null, _e = () => ge ??= Promise.all([
-	import("./engine-W8pdXMbS.js"),
-	import("./client-DCRKnu41.js").then((e) => (e.warmRenderWorker(), e)),
+	import("./engine-CS9KNxVC.js"),
+	import("./client-CaitC7qh.js").then((e) => (e.warmRenderWorker(), e)),
 	import("./capture-B0F6SCPg.js")
 ]).then(([e, t, n]) => (e.primeEngineModules(t.createRenderClient, n.createCapture), Q = e), (e) => {
 	throw ge = null, e;
 }), ve = () => {
-	typeof window > "u" || (Q ? import("./client-DCRKnu41.js").then((e) => e.warmRenderWorker()) : _e()).catch(() => {});
+	typeof window > "u" || (Q ? import("./client-CaitC7qh.js").then((e) => e.warmRenderWorker()) : _e()).catch(() => {});
 };
 function ye(e, t) {
 	return Object.is(e.preset, t.preset) && Object.is(e.material, t.material) && Object.is(e.appearance, t.appearance) && Object.is(e.tintAmount, t.tintAmount) && Object.is(e.clearStyle, t.clearStyle) && Object.is(e.backdrop, t.backdrop) && Object.is(e.telemetry, t.telemetry) && Object.is(e.adaptive, t.adaptive) && Object.is(e.specular, t.specular);

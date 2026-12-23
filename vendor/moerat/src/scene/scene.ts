@@ -48,7 +48,7 @@ import { createDragPad } from "./ios/drag-pad";
 import type { DragPad, DragPadHandlers } from "./ios/drag-pad";
 import { initialLensRoom, lensCanvasRoom } from "./lens-room";
 import { fitSegmentDensity, segmentDensity } from "./segment-density";
-import { createPacer } from "./pacer";
+import { createPacer, loop } from "./pacer";
 import { rankSurfaces, transformOnlyChange } from "./stacking";
 import { freshClass, injectStyles } from "./styles";
 import {
@@ -750,6 +750,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   let lastSegmentDpr = segmentDensity(window.devicePixelRatio || 1, window.visualViewport?.scale ?? 1);
   let touching = false;
   let lastScrollAt = -Infinity;
+  let lastDrawnAt = -Infinity;
   let lastScrollPollAt = -Infinity;
   let lastScroll: Float32Array = new Float32Array(0);
   /** `wants` skipped comparing scroll offsets because a full frame was coming anyway. */
@@ -1001,7 +1002,17 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         scrollUnchecked = true;
       }
       const motion = moving || knownActive || activity.check(true);
-      return { draw: dirty || motion, motion, awake: touching || now - lastScrollAt < coastMs };
+      // On iOS the loop ticks more often than the page is painted. While the page scrolls, whatever
+      // else changed (a video's picture, new content, a tone, the scroll event of a position drawn
+      // already) goes out with the next step of the scroll instead of taking a frame of its own.
+      const waits =
+        gesture &&
+        now - lastScrollAt < coastMs &&
+        now - lastDrawnAt < 1000 / loop.refreshHz &&
+        // Not the address bar sliding away, which moves the glass itself.
+        window.innerHeight === lastViewportHeight &&
+        !capture?.scrolledFrom(lastScroll);
+      return { draw: (dirty && !waits) || motion, motion, awake: touching || now - lastScrollAt < coastMs };
     },
     inFlight: () => client?.inFlight() ?? 0,
     draw: (now, dt) => draw(now, dt),
@@ -1604,6 +1615,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     const wasLayoutMoving = layoutMoving;
     const stepped = stepMotion(now, dt);
     dirty = false;
+    lastDrawnAt = now;
     // Before the engine has loaded, motion still runs; there is just nothing to draw with yet.
     if (error || destroyed || !client || !capture) return false;
 
