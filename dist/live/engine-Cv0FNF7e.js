@@ -1,4 +1,4 @@
-import { C as e, _ as t, b as n, c as r, d as i, f as a, g as o, h as s, l as c, m as l, n as u, o as d, p as f, s as p, t as m, u as h, v as g, x as _, y as v } from "./rubber-band-lMlIRypE.js";
+import { C as e, _ as t, b as n, c as r, d as i, f as a, g as o, h as s, l as c, m as l, n as u, o as d, p as f, s as p, t as m, u as h, v as g, x as _, y as v } from "./rubber-band-BIj1qgfL.js";
 import { n as y, t as b } from "./stacking-CzR2aiTz.js";
 import { a as x, n as S, o as C, t as w } from "./segment-density-BzVzsIKi.js";
 import { n as T, t as E } from "./detect-D6BpKY_x.js";
@@ -876,13 +876,13 @@ function at(e, t, n) {
 			top: p.top
 		}, w ??= n.addSampler(M), n.wake();
 	}, te = (e) => {
-		if (T) {
-			if (T = !1, t.up(e), e && t.coast) {
-				m = !0, j();
-				return;
-			}
-			p = null, w?.(), w = null, it(i, U.haltFrames), j();
+		if (!T) return;
+		if (T = !1, t.up(e), e && t.coast) {
+			m = !0, j();
+			return;
 		}
+		let n = !!p && (E() !== p.left || D() !== p.top);
+		p = null, w?.(), w = null, n && it(i, U.haltFrames), j();
 	}, ne = (t) => {
 		let n = e.getBoundingClientRect(), r = e.offsetWidth / (n.width || 1), i = e.offsetHeight / (n.height || 1);
 		return {
@@ -2396,17 +2396,25 @@ var Qt = .99, $t = {
 	lift: {
 		...rn.lift,
 		rise: p({
-			dampingRatio: .96,
-			response: .255
+			dampingRatio: 1,
+			response: .25
 		}),
 		fall: p({
-			dampingRatio: .92,
-			response: .25
+			dampingRatio: 1,
+			response: .4
 		})
 	},
+	tap: {
+		dampingRatio: .85,
+		response: .4
+	},
+	snap: {
+		dampingRatio: .85,
+		response: .4
+	},
 	follow: {
-		dampingRatio: .92,
-		response: .174
+		dampingRatio: .85,
+		response: .2
 	},
 	pullLimit: 22,
 	resistance: .44,
@@ -2427,7 +2435,7 @@ var Qt = .99, $t = {
 	outsetAcross: 2 / 7,
 	magnify: 1.035,
 	followSlopPx: 1,
-	minLiftMs: 110
+	minLiftMs: 220
 }, sn = {
 	spring: {
 		dampingRatio: .71,

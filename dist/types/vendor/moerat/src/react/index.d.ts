@@ -33,6 +33,7 @@ export { GlassSelect, GlassSelectTrigger, GlassSelectPopup, GlassSelectOption, G
 export type { GlassSelectProps, GlassSelectTriggerProps, GlassSelectPopupProps, GlassSelectOptionProps, GlassSelectGroupProps, GlassSelectLabelProps, GlassSelectSeparatorProps, SelectSize, } from "./select.js";
 export { GlassDialog, GlassDialogTrigger, GlassDialogPopup, GlassDialogTitle, GlassDialogDescription, GlassDialogActions, GlassDialogAction, GlassDialogClose, } from "./dialog.js";
 export type { GlassDialogProps, GlassDialogTriggerProps, GlassDialogPopupProps, GlassDialogTitleProps, GlassDialogDescriptionProps, GlassDialogActionsProps, GlassDialogActionProps, GlassDialogCloseProps, DialogRole, DialogActionVariant, DialogActionsDirection, } from "./dialog.js";
+export { GlassLiquidPanel, type GlassLiquidPanelProps } from "./liquid-panel.js";
 export { GlassColorPicker } from "./color-picker.js";
 export type { GlassColorPickerProps } from "./color-picker.js";
 export { GlassGroup } from "./group.js";

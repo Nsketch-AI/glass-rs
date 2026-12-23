@@ -4,7 +4,9 @@ apply to those parts and must be kept in copies of this package.
 --------------------------------------------------------------------------------
 UiUi, https://github.com/ktiays/UiUi
 The system glass recipe in vendor/moerat/src/core/system.ts and the shading that
-uses it in vendor/moerat/src/render/shaders/glass.frag.glsl.
+uses it in vendor/moerat/src/render/shaders/glass.frag.glsl. The motion of a button
+melting into a menu in vendor/moerat/src/motion/liquid.ts, and the timing of the iOS
+lens in vendor/moerat/src/motion/constants.ts.
 
 MIT License
 
