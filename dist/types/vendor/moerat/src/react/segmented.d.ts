@@ -27,9 +27,10 @@ export interface GlassSegmentedProps extends Omit<ComponentPropsWithRef<"div">, 
     /**
      * "neutral" uses the system label color for the chosen track.
      * "blue" uses a blue accent and a darkened selection, as on a tab bar.
+     * "dark" uses that darkened selection with the neutral label color.
      * Omit for the control's default (neutral iOS picker, blue tabs and Moerat).
      */
-    selectionStyle?: "neutral" | "blue";
+    selectionStyle?: "neutral" | "blue" | "dark";
     /** The bar's corners. Default: "capsule". */
     radius?: RadiusSpec;
     /** The pill's corners. Default: the bar's less the pill's inset, concentric with the bar. */

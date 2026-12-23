@@ -1,4 +1,4 @@
-import { S as e, _ as t, b as n, c as r, d as i, f as a, g as o, h as s, l as c, m as l, n as u, o as d, p as f, s as p, t as m, u as h, v as g, w as _, x as v, y } from "./rubber-band-CFQe8np7.js";
+import { S as e, _ as t, b as n, c as r, d as i, f as a, g as o, h as s, l as c, m as l, n as u, o as d, p as f, s as p, t as m, u as h, v as g, w as _, x as v, y } from "./rubber-band-khj6MVpM.js";
 import { n as b, t as x } from "./stacking-CzR2aiTz.js";
 import { a as S, n as C, o as w, t as T } from "./segment-density-BzVzsIKi.js";
 import { n as E, t as ee } from "./detect-D6BpKY_x.js";
@@ -1403,6 +1403,14 @@ function Xt(e = {}) {
 			let t = e instanceof HTMLElement ? M.get(e) : void 0;
 			return t ? t.visible ? t.measured ? t.screen : null : It : null;
 		},
+		surfacePlace(e) {
+			let t = rt.get(e);
+			return !t?.measured || !t.visible ? null : {
+				id: e,
+				screen: Le(t.element.getBoundingClientRect()),
+				size: t.size
+			};
+		},
 		sampleRect(e) {
 			let t = e instanceof HTMLElement ? M.get(e) : void 0;
 			if (!t?.measured || !t.visible) return null;
@@ -2236,7 +2244,7 @@ function Xt(e = {}) {
 			}
 		}
 	};
-	return K.wake(), Jt ? at(Jt.createRenderClient, Jt.createCapture) : Promise.all([import("./client-CaitC7qh.js"), import("./capture-B0F6SCPg.js")]).then(([e, t]) => {
+	return K.wake(), Jt ? at(Jt.createRenderClient, Jt.createCapture) : Promise.all([import("./client-BIkWxZwZ.js"), import("./capture-D5dowLPp.js")]).then(([e, t]) => {
 		Yt(e.createRenderClient, t.createCapture), at(e.createRenderClient, t.createCapture);
 	}, (e) => xn(`The glass engine failed to load: ${e instanceof Error ? e.message : String(e)}`)), $;
 }

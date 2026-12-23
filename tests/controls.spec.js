@@ -384,3 +384,84 @@ test("on a phone scrolling draws the glass once per step", async ({ page }) => {
   expect(drawn.extra).toBeLessThan(8);
   expect(drawn.last).toBeGreaterThan(0);
 });
+
+// Labels are read from the page, then drawn by a worker that may skip to a later frame. They used
+// to be placed by where the bar was in that frame, so a flicked page threw them out of the bar.
+test("on a phone a pinned bar keeps its labels while the page is flicked", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.GestureEvent = class {};
+    Object.defineProperty(navigator, "platform", { get: () => "MacIntel" });
+    Object.defineProperty(navigator, "maxTouchPoints", { get: () => 5 });
+    // A phone's worker: every frame takes 16 ms longer than here.
+    const Native = window.Worker;
+    window.Worker = class extends Native {
+      constructor(url, options) {
+        const code = `const add = self.addEventListener.bind(self), handlers = [], early = [];
+          let ready = false;
+          const run = event => {
+            if (event.data?.type === "frame") { const start = performance.now(); while (performance.now() - start < 16); }
+            for (const handler of handlers) handler(event);
+          };
+          add("message", event => ready ? run(event) : early.push(event));
+          self.addEventListener = (type, handler, ...rest) => type === "message" ? handlers.push(handler) : add(type, handler, ...rest);
+          await import(${JSON.stringify(String(new URL(url, location.href)))});
+          ready = true;
+          early.forEach(run);`;
+        super(URL.createObjectURL(new Blob([code], { type: "text/javascript" })), { ...options, type: "module" });
+      }
+    };
+  });
+  const { resolve } = await import("node:path");
+  await page.route("**/main.jsx", route => route.continue({
+    url: new URL("/@fs/" + resolve("tests/feed.jsx"), route.request().url()).href,
+  }));
+  await page.goto("/#pinned");
+  await expect(page.getByLabel("Pinned", { exact: true })).toHaveAttribute("data-lg-labels", /.*/);
+  const seen = await page.evaluate(async () => {
+    const wait = ms => new Promise(done => setTimeout(done, ms));
+    const bar = document.querySelector("[aria-label=Pinned]");
+    const canvas = bar.querySelector("canvas") ?? bar.parentElement.querySelector("canvas");
+    const copy = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    /** White pixels inside the bar, which are its labels, and how far down they sit. */
+    const ink = () => {
+      const { width, height } = Object.assign(copy.canvas, { width: canvas.width, height: canvas.height });
+      copy.drawImage(canvas, 0, 0);
+      const box = bar.getBoundingClientRect(), all = canvas.getBoundingClientRect(), scale = width / all.width;
+      const { data } = copy.getImageData((box.left - all.left) * scale, (box.top - all.top) * scale, box.width * scale, Math.min(height, box.height * scale));
+      let count = 0, rows = 0;
+      for (let i = 0; i < data.length; i += 4) if (Math.min(data[i], data[i + 1], data[i + 2], data[i + 3]) > 200) {
+        count += 1;
+        rows += Math.floor(i / 4 / Math.floor(box.width * scale));
+      }
+      return { count, middle: rows / count / scale };
+    };
+    scrollTo(0, 900);
+    await wait(1200);
+    const rest = ink();
+    let flicking = true, y = 900, step = 48;
+    // The page moves between frames and says so at the next one, as in a phone's flick. Its cards
+    // change as they come into view, so it is also read between two frames of the glass.
+    const cards = document.querySelectorAll("[data-row]");
+    const flick = (async () => {
+      while (flicking) {
+        await wait(7);
+        if (y > 7000) step = -48;
+        if (y < 900) step = 48;
+        scrollTo(0, y += step);
+        cards[Math.floor((y + 500) / 150)].style.background = `hsl(${y % 360} 60% 25%)`;
+      }
+    })();
+    let blank = 0, moved = 0;
+    for (const end = performance.now() + 5000; performance.now() < end;) {
+      await new Promise(requestAnimationFrame);
+      const now = ink();
+      if (now.count < rest.count / 4) blank += 1;
+      else if (Math.abs(now.middle - rest.middle) > 2) moved += 1;
+    }
+    flicking = false;
+    await flick;
+    return { rest: rest.count, blank, moved };
+  });
+  expect(seen.rest).toBeGreaterThan(50);
+  expect(seen).toMatchObject({ blank: 0, moved: 0 });
+});

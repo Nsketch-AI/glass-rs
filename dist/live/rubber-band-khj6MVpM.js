@@ -141,7 +141,7 @@ var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-p
 [data-lg-ios] [data-lg-segment]{padding-block:1px 0}
 /* Browser-rendered labels keep identical metrics through selection and release.
    Changing spacing or weight also changes intrinsic-width tracks mid-gesture. */
-[data-lg-ios]:not([data-lg-native-labels]) [data-lg-segment][data-selected]{font-weight:550;letter-spacing:.04px}
+[data-lg-ios]:not([data-lg-native-labels]) [data-lg-segment][data-selected]{font-weight:var(--lg-segment-selected-weight,550);letter-spacing:.04px}
 [data-lg-track=toolbar][data-lg-ios] [data-lg-segment]{padding-block:0}
 [data-lg-track=toolbar][data-lg-ios] [data-lg-segment][data-selected]{font-weight:inherit;letter-spacing:inherit}
 /* Let the browser composite moving media in the flat center. The canvas
@@ -160,17 +160,18 @@ var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-p
 [data-lg-ios=light][data-lg-fallback] [data-lg-segment][data-selected]{background:white}
 /* Selection ink and the pressed fill are independent of the track material.
    Use the same variable in the label texture, native DOM and fallback. */
-[data-lg-segmented][data-lg-selection=neutral]{--_lg-selection:#fff}
-[data-lg-segmented][data-lg-selection=neutral]:is([data-lg-tone=light],[data-lg-appearance=light]:not([data-lg-tone])){--_lg-selection:#000}
+[data-lg-segmented]:is([data-lg-selection=neutral],[data-lg-selection=dark]){--_lg-selection:#fff}
+[data-lg-segmented]:is([data-lg-selection=neutral],[data-lg-selection=dark]):is([data-lg-tone=light],[data-lg-appearance=light]:not([data-lg-tone])){--_lg-selection:#000}
 [data-lg-segmented][data-lg-selection=blue]{--_lg-selection:#0091ff}
 [data-lg-segmented][data-lg-selection=blue]:is([data-lg-tone=light],[data-lg-appearance=light]:not([data-lg-tone])){--_lg-selection:#0066d3}
-[data-lg-track=toolbar][data-lg-ios][data-lg-selection=neutral]{--_lg-selection:var(--lg-segment-selected-color)}
+[data-lg-track=toolbar][data-lg-ios]:is([data-lg-selection=neutral],[data-lg-selection=dark]){--_lg-selection:var(--lg-segment-selected-color)}
 [data-lg-track=toolbar][data-lg-ios=dark][data-lg-selection=blue]{--_lg-selection:#0091ff}
 [data-lg-track=toolbar][data-lg-ios=light][data-lg-selection=blue]{--_lg-selection:#0066d3}
 [data-lg-selection=neutral][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(235 235 245 / .30)}
 [data-lg-selection=neutral][data-lg-fallback][data-lg-appearance=light] [data-lg-segment][data-selected]{background:white}
-[data-lg-selection=blue][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .34)}
-[data-lg-selection=blue][data-lg-fallback][data-lg-appearance=light] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .075)}
+[data-lg-segmented][data-lg-selection=blue][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .34)}
+[data-lg-segmented][data-lg-selection=dark][data-lg-fallback] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .5)}
+[data-lg-segmented]:is([data-lg-selection=blue],[data-lg-selection=dark])[data-lg-fallback][data-lg-appearance=light] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .075)}
 [data-lg-segmented][data-lg-fallback][data-lg-recessed][data-lg-ios] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .34)}
 [data-lg-segmented][data-lg-fallback][data-lg-recessed][data-lg-ios=light] [data-lg-segment][data-selected]{background:rgb(0 0 0 / .075)}
 :where([data-lg-segment]):disabled{cursor:default;opacity:var(--lg-disabled-opacity,.45)}

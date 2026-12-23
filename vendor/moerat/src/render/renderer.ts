@@ -419,6 +419,8 @@ export class Renderer {
 
   display(patch: DisplayListPatch): void {
     this.list.apply(patch, this.atlas);
+    if (patch.placed)
+      this.list.assignAnchors(patch.placed.surfaces, this.list.scrollOffsets(patch.placed.scroll));
     // Packing the atlas again uploads every bitmap, so it's done at most once a second.
     const now = performance.now();
     if (now - this.compactedAt > 1000 && this.atlas.compact()) this.compactedAt = now;

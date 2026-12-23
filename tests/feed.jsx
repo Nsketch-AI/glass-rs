@@ -37,4 +37,21 @@ function Feed() {
   );
 }
 
-createRoot(document.getElementById("root")).render(<Feed />);
+/** A tab bar pinned over a long page, its labels drawn in the glass. */
+function Pinned() {
+  return (
+    <GlassScene material="regular" preset="ios-dark">
+      <div style={{ height: 9000, position: "relative" }}>
+        {Array.from({ length: 60 }, (_, row) => (
+          <div key={row} data-row="" style={{ position: "absolute", top: row * 150, height: 140, width: "100%", background: `hsl(${row * 40} 60% 25%)` }} />
+        ))}
+        <div style={{ position: "sticky", top: 40 }}>
+          <GlassSegmented floating track="glass" aria-label="Pinned" style={{ width: 300 }}
+            items={["One", "Two", "Three"].map(value => ({ value, label: value }))} defaultValue="One" />
+        </div>
+      </div>
+    </GlassScene>
+  );
+}
+
+createRoot(document.getElementById("root")).render(location.hash === "#pinned" ? <Pinned /> : <Feed />);

@@ -24,6 +24,11 @@ export interface ScrollerState {
     /** The scroller's own clip (its padding box), or 0 for the viewport. */
     clip: number;
     readonly sticky: Set<ElementRecord>;
+    /** Scroll position its sticky elements were last read at. */
+    stuckAt: {
+        readonly x: number;
+        readonly y: number;
+    } | null;
     /** Scrolled since the window was last checked. */
     moved: boolean;
 }
