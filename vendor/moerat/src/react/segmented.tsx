@@ -35,6 +35,8 @@ import {
 
 const darkPill: Rgba = [0.925, 0.925, 0.97, 0.30];
 const lightPill: Rgba = [1, 1, 1, 1];
+/** Clearly darker than the track, even over a near-black page. */
+const recessedPill: Rgba = [0, 0, 0, 0.5];
 
 interface SegmentedContext {
   readonly value: string | null;
@@ -75,9 +77,10 @@ export interface GlassSegmentedProps extends Omit<
   /**
    * "neutral" uses the system label color for the chosen track.
    * "blue" uses a blue accent and a darkened selection, as on a tab bar.
+   * "dark" uses that darkened selection with the neutral label color.
    * Omit for the control's default (neutral iOS picker, blue tabs and Moerat).
    */
-  selectionStyle?: "neutral" | "blue";
+  selectionStyle?: "neutral" | "blue" | "dark";
   /** The bar's corners. Default: "capsule". */
   radius?: RadiusSpec;
   /** The pill's corners. Default: the bar's less the pill's inset, concentric with the bar. */
@@ -238,7 +241,7 @@ export function GlassSegmented({
         // in both appearances. The neutral picker needs a separate fill.
         pillTint: !recessed && (selectionStyle ? selectionStyle === "neutral" : ios)
           ? ((ios || automatic ? light : (appearance ?? scene?.appearance) === "light") ? lightPill : darkPill)
-          : undefined,
+          : selectionStyle === "dark" && !recessed && !light ? recessedPill : undefined,
         nativeTrack,
         tabBar,
       });

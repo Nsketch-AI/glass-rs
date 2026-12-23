@@ -809,6 +809,15 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       if (!record.visible) return HIDDEN_RECT;
       return record.measured ? record.screen : null;
     },
+    surfacePlace(id) {
+      const record = recordsById.get(id);
+      if (!record?.measured || !record.visible) return null;
+      return {
+        id,
+        screen: fromDomRect(record.element.getBoundingClientRect()),
+        size: record.size,
+      };
+    },
     sampleRect(element) {
       const record = element instanceof HTMLElement ? surfaces.get(element) : undefined;
       if (!record?.measured || !record.visible) return null;

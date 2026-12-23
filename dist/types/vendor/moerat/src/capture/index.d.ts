@@ -53,7 +53,7 @@
  * - Only the light DOM under `root` and open shadow roots are walked: portals rendered outside
  *   `root` are not captured.
  */
-import type { DisplayListPatch, Rect, Rgba } from "../protocol.js";
+import type { DisplayListPatch, Rect, Rgba, SurfacePlace } from "../protocol.js";
 import type { Telemetry } from "../scene/telemetry.js";
 export interface CaptureHost {
     /**
@@ -76,6 +76,8 @@ export interface CaptureHost {
      * zero-size rect when the surface is hidden), or null to read it from the DOM.
      */
     surfaceRect?(element: Element): Rect | null;
+    /** Where a surface is on screen now, by id; null while it isn't shown. */
+    surfacePlace?(id: number): SurfacePlace | null;
     /** Complete optical footprint, including the moving lens and blur kernel. */
     sampleRect?(element: Element): Rect | null;
     /**

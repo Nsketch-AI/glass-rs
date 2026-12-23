@@ -54,7 +54,7 @@
  *   `root` are not captured.
  */
 
-import type { DisplayListPatch, Rect, Rgba } from "../protocol";
+import type { DisplayListPatch, Rect, Rgba, SurfacePlace } from "../protocol";
 import { transformOnlyChange } from "../scene/stacking";
 import type { Telemetry } from "../scene/telemetry";
 import { BitmapStore } from "./bitmaps";
@@ -85,6 +85,8 @@ export interface CaptureHost {
    * zero-size rect when the surface is hidden), or null to read it from the DOM.
    */
   surfaceRect?(element: Element): Rect | null;
+  /** Where a surface is on screen now, by id; null while it isn't shown. */
+  surfacePlace?(id: number): SurfacePlace | null;
   /** Complete optical footprint, including the moving lens and blur kernel. */
   sampleRect?(element: Element): Rect | null;
   /**
@@ -797,6 +799,34 @@ export function createCapture(
     });
   }
 
+  /** Where the glass that owns `items` is now, for the worker to tie them to. */
+  function placed(items: readonly { readonly owner: number }[]): DisplayListPatch["placed"] {
+    const owners = new Set<number>();
+    for (const { owner } of items) if (owner !== 0) owners.add(owner);
+    if (!owners.size || !host.surfacePlace) return undefined;
+    const surfaces: SurfacePlace[] = [];
+    for (const owner of owners) {
+      const place = host.surfacePlace(owner);
+      if (place) surfaces.push(place);
+    }
+    return surfaces.length ? { scroll: frames.deltas(), surfaces } : undefined;
+  }
+
+  /**
+   * What sticks moves through the page as it scrolls. In a fling iOS moves the page several times
+   * between two scroll events, so its position is compared here rather than waiting for one.
+   */
+  function noticeScroll(): void {
+    for (const state of frames.scrollers.values()) {
+      if (!state.sticky.size) continue;
+      const { x, y } = frames.own(state.id);
+      if (state.stuckAt?.x === x && state.stuckAt.y === y) continue;
+      state.stuckAt = { x, y };
+      state.moved = true;
+      for (const record of state.sticky) stickies.add(record);
+    }
+  }
+
   function send(): boolean {
     if (!walker.records.has(root)) return false;
     // Fast path: skip allocating empty arrays/maps every animation frame when nothing changed.
@@ -824,6 +854,7 @@ export function createCapture(
       bitmaps,
       releaseBitmaps: releases,
       backdrop,
+      placed: placed(upsert),
     };
     reset = false;
     telemetry.tick("page.capture.items", upsert.length);
@@ -850,6 +881,7 @@ export function createCapture(
     deferredAt = -Infinity;
     glass = null;
     frames.begin();
+    noticeScroll();
     settleMovedCulled();
     const entries = [...dirty];
     dirty.clear();
@@ -872,6 +904,7 @@ export function createCapture(
     if (destroyed) return;
     glass = null;
     frames.begin();
+    noticeScroll();
     settleMovedCulled();
     // Values set from script fire no event.
     for (const record of walker.forms) {

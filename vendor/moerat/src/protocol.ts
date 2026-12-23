@@ -132,6 +132,15 @@ export interface DisplayListPatch {
   readonly releaseBitmaps: readonly number[];
   /** Color drawn where the page is transparent (an app over a see-through window). */
   readonly backdrop: Rgba;
+  /**
+   * Where the surfaces that own upserted items were when those items were read, and the scroll
+   * then. The next frame drawn may be a later one, with the page scrolled on: tied to that, the
+   * labels of a bar that sticks would sit where the bar had been.
+   */
+  readonly placed?: {
+    readonly scroll: Float32Array;
+    readonly surfaces: readonly SurfacePlace[];
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
