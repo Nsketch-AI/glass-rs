@@ -5,5 +5,5 @@ export * from "../vendor/moerat/src/scene/lens-room";
 export * from "../vendor/moerat/src/render/video-region";
 export * from "../vendor/moerat/src/render/read-bounds";
 export * from "../vendor/moerat/src/core/material";
-export { adaptMaterial, resolveTone, stepAdapt, initialAdapt, settle } from "../vendor/moerat/src/core/adapt";
+export { mixMaterials, adaptMaterial, resolveTone, stepAdapt, initialAdapt, settle } from "../vendor/moerat/src/core/adapt";
 export { trackStyle } from "../vendor/moerat/src/core/ios";

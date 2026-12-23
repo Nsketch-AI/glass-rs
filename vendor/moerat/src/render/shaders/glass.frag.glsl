@@ -102,6 +102,8 @@ uniform vec4 uSystem;
 uniform vec4 uSystemFace;
 // highlight shade, bleed, inset shade, tint cover
 uniform vec4 uSystemEdge;
+// 1 dark, 0 light, and between while an adaptive surface flips
+uniform float uSystemDark;
 // A narrow blur of the backdrop: the detail a panel lets through. Read only when uSystem.x > 1.
 uniform sampler2D uSoft;
 uniform vec4 uLocalToSoft;
@@ -528,15 +530,15 @@ vec3 systemFace(vec2 at, vec2 bent) {
   vec3 body = uSystem.y * min(seen, haze) + uSystem.z * max(seen, haze) + (1.0 - uSystem.y - uSystem.z) * seen;
   body = mix(body, haze, uSystem.w);
   // Hold bright content down before toning it, so white behind dark glass stays readable.
-  body = systemTone(body * (1.0 - uSystemEdge.x * dot(body, LUMA)), uSystemFace);
+  body = systemTone(body * (1.0 - uParams.y) * (1.0 - uSystemEdge.x * dot(body, LUMA)), uSystemFace);
   if (uSystemEdge.y > 0.0) {
-    vec4 tone = uOptics.x > 0.5 ? vec4(0.5, 0.125, 1.0, 0.0) : vec4(1.0, 0.9, 1.2, 0.0);
+    vec4 tone = mix(vec4(1.0, 0.9, 1.2, 0.0), vec4(0.5, 0.125, 1.0, 0.0), uSystemDark);
     float l = clamp(dot(body, LUMA), 0.0, 1.0);
-    float weight = uOptics.x > 0.5 ? 1.0 - l : l;
+    float weight = mix(l, 1.0 - l, uSystemDark);
     body = mix(body, systemTone(haze, tone), weight * weight * weight * uSystemEdge.y);
   }
   // The system's tint lays a flat layer over the finished glass.
-  body = mix(body, vec3(uOptics.x > 0.5 ? 0.125 : 1.0), uSystemEdge.w);
+  body = mix(body, vec3(mix(1.0, 0.125, uSystemDark)), uSystemEdge.w);
   return clamp(body, 0.0, 1.0);
 }
 

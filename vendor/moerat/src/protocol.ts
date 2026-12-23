@@ -224,6 +224,8 @@ export interface SystemGlass {
   readonly inset: number;
   /** How far a flat layer (dark gray or white) covers the finished glass: the system's tint. */
   readonly cover: number;
+  /** 1 for dark glass, 0 for light: what the bleed and cover are made of, faded through a flip. */
+  readonly dark: number;
 }
 
 export type ShapeRole = "body" | "lens" | "pill" | "thumb" | "slider";

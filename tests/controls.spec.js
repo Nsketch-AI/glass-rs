@@ -239,22 +239,33 @@ test("the composer keeps a transparent canvas center and a rendered rim over vid
   await expect.poll(alpha).toEqual({ center: 255, rim: true });
 });
 
-test("the bent edge adds no ring where there is nothing to bend", async ({ page }) => {
+test("the bent edge follows the page behind it and adds no ring over a flat one", async ({ page }) => {
   await openFeed(page);
   // An unreadable page reaches the glass as one flat color, like this one.
   await page.addStyleTag({ content: "video { visibility: hidden }" });
+  // With no tint, the glass lets through enough detail to see it bend.
+  await page.getByRole("button", { name: "Local" }).tap();
   const canvas = page.getByRole("button", { name: "Menu" }).locator("[data-lg-canvas]");
   await expect.poll(() => canvasAlpha(canvas)).toEqual({ center: 0, rim: true });
-  const cover = await canvas.evaluate(el => {
+  // The most the canvas covers 3 to 8 px inside the 40 px button's top edge, past the rim light.
+  const cover = () => canvas.evaluate(el => {
     const c = document.createElement("canvas");
     c.width = el.width;
     c.height = el.height;
     const ctx = c.getContext("2d");
     ctx.drawImage(el, 0, 0);
-    // 5 px inside the 40 px button's top edge.
-    return ctx.getImageData(Math.floor(el.width / 2), Math.floor(el.height / 2) - 15, 1, 1).data[3];
+    const { data } = ctx.getImageData(Math.floor(el.width / 2), Math.floor(el.height / 2) - 17, 1, 6);
+    return Math.max(...data.filter((_, i) => i % 4 === 3));
   });
-  expect(cover).toBeLessThan(30);
+  expect(await cover()).toBeLessThan(30);
+  await page.locator("video").evaluate(video => {
+    for (let y = 0; y < 180; y += 12) {
+      const stripe = document.createElement("div");
+      stripe.style.cssText = `position:absolute;left:0;top:${y}px;width:100%;height:6px;background:white`;
+      video.after(stripe);
+    }
+  });
+  await expect.poll(cover).toBeGreaterThan(60);
 });
 
 test("round buttons use local tint, accept zero and inherit the scene again", async ({ page }) => {

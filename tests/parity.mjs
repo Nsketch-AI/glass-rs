@@ -303,18 +303,42 @@ test("the sampling region follows the stretched lens, never the shadow or an off
   assert.equal(base.system, null);
   // The system bends inward only, so its wider blur never needs a wider read.
   assert.ok(ios.frost > base.frost && ios.system);
+  // Lenses and thumbs still take their softer iOS highlight from here.
+  assert.ok(ios.shine < base.shine && ios.sheen < base.sheen);
+});
+
+test("iOS glass fades between light and dark without a jump", async () => {
+  const { resolveMaterial, mixMaterials } = await loadMotion();
+  for (const size of [44, 128])
+    for (const tintAmount of [0, 0.5, 0.65, 0.8, 1]) {
+      const [light, dark] = ["light", "dark"].map((appearance) =>
+        resolveMaterial({
+          kind: "regular", appearance, preset: "ios-" + appearance, tintAmount,
+          floating: false, width: size, height: size, tint: null,
+        }),
+      );
+      for (const behind of [0, 128, 255]) {
+        const at = (step) => systemFlat(mixMaterials(light, dark, step / 100).system, behind);
+        for (let step = 1; step <= 100; step++)
+          assert.ok(
+            Math.abs(at(step) - at(step - 1)) < 4,
+            `${size} px at tint ${tintAmount} over ${behind}: ${at(step - 1)} to ${at(step)}`,
+          );
+      }
+    }
 });
 
 // What the shader's systemFace makes of an even backdrop, 0..255 (glass.frag.glsl).
-function systemFlat(system, dark, value) {
+function systemFlat(system, value) {
   const x = value / 255;
   let y = x * (1 - system.shade * x);
   y = system.black + (system.white - system.black) * y;
   y += (1 - y) * system.fill;
-  const [white, black] = dark ? [0.5, 0.125] : [1, 0.9];
-  const weight = (dark ? 1 - y : y) ** 3 * system.bleed;
+  const { dark } = system;
+  const [white, black] = [1 - 0.5 * dark, 0.9 - 0.775 * dark];
+  const weight = (y + (1 - 2 * y) * dark) ** 3 * system.bleed;
   y += (black + (white - black) * x - y) * weight;
-  return 255 * Math.min(1, y + ((dark ? 0.125 : 1) - y) * system.cover);
+  return 255 * Math.min(1, y + (1 - 0.875 * dark - y) * system.cover);
 }
 
 test("iOS 27 regular glass matches sampled tones across the tint range", async () => {
@@ -347,7 +371,7 @@ test("iOS 27 regular glass matches sampled tones across the tint range", async (
         tintAmount: amount,
       });
       const response = (value) =>
-        systemFlat(face.system, appearance === "dark", value);
+        systemFlat(face.system, value);
       if (step % 50 === 0)
         [0, 128, 255].forEach((x, i) => {
           const native = anchors[appearance][step / 50][i];
@@ -408,7 +432,7 @@ test("small controls transmit highlights without changing Moerat", async () => {
   // Swatches of Apple's 44 pt button and 128 pt panel on black, gray and white.
   for (const [face, native] of [[small, [32, 134, 185]], [large, [32, 116, 121]]])
     [0, 128, 255].forEach((x, i) =>
-      assert.ok(Math.abs(systemFlat(face.system, true, x) - native[i]) <= 3));
+      assert.ok(Math.abs(systemFlat(face.system, x) - native[i]) <= 3));
 });
 
 test("Clear preserves the backdrop or follows the iOS system curve independently of Regular tint", async () => {

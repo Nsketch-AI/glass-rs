@@ -195,6 +195,8 @@ interface Plan {
   readonly read: Box;
   /** Screen CSS px the backdrop must be valid over (reads plus the frost's reach). */
   readonly paint: Box;
+  /** Where other glass has to be drawn first for this to read it. */
+  readonly near: Box;
   /** Screen CSS px the surface's canvas covers. */
   readonly footprint: Box;
   /** Frost sigma rounded to half px (0: none). */
@@ -554,7 +556,7 @@ export class Renderer {
       for (let other = 0; other < index; other += 1) {
         const below = plans[other];
         if (!below || below.surface.rank >= plan.surface.rank || below.level < level) continue;
-        if (intersects(below.footprint, plan.paint) || intersects(plan.footprint, below.paint))
+        if (intersects(below.footprint, plan.near) || intersects(plan.footprint, below.near))
           level = below.level + 1;
       }
       plan.level = level;
@@ -641,7 +643,7 @@ export class Renderer {
       hash.exact(this.list.pageStamp(plan.paint, this.lastOffsets));
       for (const lower of plans) {
         if (lower === plan) break;
-        if (lower.surface.rank < plan.surface.rank && intersects(lower.footprint, plan.paint))
+        if (lower.surface.rank < plan.surface.rank && intersects(lower.footprint, plan.near))
           hash.pair(lower.lo, lower.hi);
       }
       hash.finish();
@@ -1576,8 +1578,8 @@ function planSurface(surface: SurfaceFrame, facts: Facts, view: Box, dpr: number
   const read = intersect(toScreen(surface, scale, facts.shapes.read), view);
   const { gamma, frostReach } = facts.material;
   // Where the browser supplies the filtered face, only the system's bent edge needs a blur.
-  const sigma =
-    facts.shapes.set.shapes[0]?.nativeTrack && !facts.material.material.system ? 0 : facts.material.sigma;
+  const native = !!facts.shapes.set.shapes[0]?.nativeTrack;
+  const sigma = native && !facts.material.material.system ? 0 : facts.material.sigma;
   // Frost reaches 2.5 sigma and a cell past what glass reads (see frost.ts).
   const paint = sigma > 0 ? intersect(expand(read, frostReach), view) : read;
   const [top, right, bottom, left] = surface.bleed;
@@ -1598,6 +1600,8 @@ function planSurface(surface: SurfaceFrame, facts: Facts, view: Box, dpr: number
     scale,
     read,
     paint,
+    // That edge is too thin for a neighbor's blur to show, so it isn't worth a layer of its own.
+    near: native ? read : paint,
     footprint,
     sigma,
     gamma,

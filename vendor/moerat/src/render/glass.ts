@@ -61,6 +61,7 @@ const UNIFORMS = [
   "uSystem",
   "uSystemFace",
   "uSystemEdge",
+  "uSystemDark",
   "uSoft",
   "uLocalToSoft",
   "uBar",
@@ -965,6 +966,7 @@ export class GlassPass {
         gl.uniform4f(u.uSystem, 1 + s.panel, s.darken, s.lighten, s.haze);
         gl.uniform4f(u.uSystemFace, s.white, s.black, s.saturation, s.fill);
         gl.uniform4f(u.uSystemEdge, s.shade, s.bleed, s.inset, s.cover);
+        gl.uniform1f(u.uSystemDark, s.dark);
       } else gl.uniform4f(u.uSystem, 0, 0, 0, 0);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);

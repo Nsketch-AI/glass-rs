@@ -14,7 +14,7 @@ export const SYSTEM_SOFT_SIGMA = 5;
 
 export const SYSTEM_FIELDS = [
   "panel", "darken", "lighten", "haze", "white", "black", "saturation", "fill", "shade", "bleed",
-  "inset", "cover",
+  "inset", "cover", "dark",
 ] as const satisfies readonly (keyof SystemGlass)[];
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -42,6 +42,7 @@ export function systemGlass(dark: boolean, panel: number, amount: number): Syste
       bleed,
       inset: 0.06 * (1 - panel),
       cover: 0.46 * tinted,
+      dark: 1,
     };
   return {
     panel,
@@ -56,6 +57,7 @@ export function systemGlass(dark: boolean, panel: number, amount: number): Syste
     bleed,
     inset: 0.06,
     cover: 0.37 * tinted,
+    dark: 0,
   };
 }
 

@@ -129,7 +129,9 @@ export function resolveMaterial(options: MaterialOptions): Material {
     curve: face.curve * range,
     saturation: face.saturation * (1 - 0.4 * t),
     ...lighting,
-    shine: dark ? 0.275 : 0.198,
+    // The system draws its own rim. These still light an iOS lens or thumb.
+    shine: ios ? 0.17 : dark ? 0.275 : 0.198,
+    sheen: ios ? 0.048 : lighting.sheen,
     hairline: dark ? 0.46 : 0.38,
     tint,
     dim: 0,

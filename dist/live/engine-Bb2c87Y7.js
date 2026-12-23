@@ -15,7 +15,8 @@ var D = [
 	"shade",
 	"bleed",
 	"inset",
-	"cover"
+	"cover",
+	"dark"
 ], O = (e, t, n) => e + (t - e) * n;
 function k(e, t, n) {
 	let r = Math.max(0, n * 2 - 1), i = r * (1.35 - .35 * r), a = Math.max(0, 1 - n * 2), o = a > 0 ? .5 * (1 - a) : O(.5, 1, i), s = .375 * t;
@@ -31,7 +32,8 @@ function k(e, t, n) {
 		shade: 1 - Math.max(.35 + .1 * a, .6 * (1 - t)),
 		bleed: s,
 		inset: .06 * (1 - t),
-		cover: .46 * i
+		cover: .46 * i,
+		dark: 1
 	} : {
 		panel: t,
 		darken: 0,
@@ -44,7 +46,8 @@ function k(e, t, n) {
 		shade: .06,
 		bleed: s,
 		inset: .06,
-		cover: .37 * i
+		cover: .37 * i,
+		dark: 0
 	};
 }
 function A(e, t, n) {
@@ -376,7 +379,8 @@ function ke(e) {
 		curve: p.curve * h,
 		saturation: p.saturation * (1 - .4 * m),
 		...s,
-		shine: i ? .275 : .198,
+		shine: u ? .17 : i ? .275 : .198,
+		sheen: u ? .048 : s.sheen,
 		hairline: i ? .46 : .38,
 		tint: r,
 		dim: 0,
@@ -2199,7 +2203,7 @@ function Jt(e = {}) {
 			}
 		}
 	};
-	return K.wake(), Kt ? it(Kt.createRenderClient, Kt.createCapture) : Promise.all([import("./client-Dos-PcoM.js"), import("./capture-HPzVpKBU.js")]).then(([e, t]) => {
+	return K.wake(), Kt ? it(Kt.createRenderClient, Kt.createCapture) : Promise.all([import("./client-BMmyDBYG.js"), import("./capture-HPzVpKBU.js")]).then(([e, t]) => {
 		qt(e.createRenderClient, t.createCapture), it(e.createRenderClient, t.createCapture);
 	}, (e) => yn(`The glass engine failed to load: ${e instanceof Error ? e.message : String(e)}`)), $;
 }
