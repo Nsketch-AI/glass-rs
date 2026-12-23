@@ -289,3 +289,65 @@ test("round buttons use local tint, accept zero and inherit the scene again", as
   await local.tap();
   await expect(menu).toHaveCSS("backdrop-filter", /opacity\(1\)/);
 });
+
+/** The iPhone-only loop, which `GestureEvent` turns on, with everything that would keep a phone awake counted. */
+async function openPhoneFeed(page) {
+  await page.addInitScript(() => {
+    window.GestureEvent = class {};
+    Object.defineProperty(navigator, "platform", { get: () => "MacIntel" });
+    Object.defineProperty(navigator, "maxTouchPoints", { get: () => 5 });
+    window.ticks = window.scrolls = window.frames = window.taken = 0;
+    const post = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (...args) {
+      window.ticks++;
+      return post.apply(this, args);
+    };
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (m, ...args) {
+      if (m.type === "frame") window.frames++;
+      if (m.type === "display") window.taken += m.patch.bitmaps.length;
+      return send.call(this, m, ...args);
+    };
+    window.addEventListener("scroll", () => window.scrolls++, { capture: true, passive: true });
+  });
+  await openFeed(page);
+}
+
+/** What happened in a second and a half, once whatever the page was doing has settled. */
+const quietly = (page) => page.evaluate(async () => {
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  await wait(2500);
+  window.ticks = window.scrolls = window.frames = window.taken = 0;
+  await wait(1500);
+  return { ticks: window.ticks, scrolls: window.scrolls, frames: window.frames, taken: window.taken };
+});
+
+// The loop's own hidden scroller used to count as the page scrolling, so it never stopped.
+test("on a phone the frame loop stops when nothing moves", async ({ page }) => {
+  await openPhoneFeed(page);
+  await page.locator("video").evaluate(video => video.pause());
+  expect(await quietly(page)).toEqual({ ticks: 0, scrolls: 0, frames: 0, taken: 0 });
+  // Nor does a clip going round again start it, which it reports as a seek. Its picture is drawn.
+  await page.locator("video").evaluate(video => video.dispatchEvent(new Event("seeked")));
+  await expect.poll(() => page.evaluate(() => window.frames)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.ticks)).toBe(0);
+  // It still starts again for a touch, which lands on the pad over the control.
+  await page.getByRole("radiogroup", { name: "Feed" }).getByRole("radio", { name: "Two" }).tap({ force: true });
+  await expect.poll(() => page.evaluate(() => window.ticks)).toBeGreaterThan(20);
+});
+
+test("on a phone a playing video doesn't hold the frame loop on", async ({ page }) => {
+  await openPhoneFeed(page);
+  const video = page.locator("video");
+  await expect.poll(() => video.evaluate(v => v.currentTime)).toBeGreaterThan(0);
+  const { ticks, scrolls, frames, taken } = await quietly(page);
+  expect(scrolls).toBe(0);
+  // Its pictures are drawn, one frame each. The clip turns from red to blue every second, and only
+  // the glass fading to suit that runs the loop; held on, it ticks 360 times and draws 80 frames.
+  expect(taken).toBeGreaterThan(5);
+  expect(frames).toBeLessThan(45);
+  expect(ticks).toBeLessThan(200);
+  // However fast its pictures come, the phone copies one per 60 ms at most.
+  await video.evaluate(v => { v.playbackRate = 4; });
+  expect((await quietly(page)).taken).toBeLessThanOrEqual(26);
+});

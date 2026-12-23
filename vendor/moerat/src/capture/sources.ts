@@ -10,9 +10,17 @@ import { decodedFrame, widthOf, heightOf } from "../frame-source";
  * previous one has landed and the element is actually captured.
  */
 
+import { isAppleTouchDevice } from "../scene/ios/detect";
 import type { BitmapStore } from "./bitmaps";
 import { bitmapOf, canvasReadable, videoReadable } from "./media";
 import type { Resource } from "./types";
+
+/**
+ * Shortest time between two frames of one playing video. iPhone Safari converts each frame on the
+ * processor before the GPU gets it, for every video under the glass: at half a 30 fps video's rate
+ * the blur hides the difference, and the phone does half the work.
+ */
+const frameGapMs = isAppleTouchDevice() ? 60 : 0;
 
 interface Binding {
   readonly element: HTMLCanvasElement | HTMLVideoElement;
@@ -22,6 +30,8 @@ interface Binding {
   busy: boolean;
   active: boolean;
   dirty: boolean;
+  /** When its last frame was taken. */
+  takenAt: number;
   grab(): void;
   stop(): void;
 }
@@ -50,8 +60,16 @@ export class Sources {
     for (const binding of this.bindings.values()) {
       if (binding.element instanceof HTMLCanvasElement) continue;
       binding.active = binding.size !== null && underGlass(binding.element);
-      if (binding.active && binding.dirty) binding.grab();
+      if (binding.active && binding.dirty && this.due(binding)) binding.grab();
     }
+  }
+
+  /** A video that stopped or ran out of data has no later frame to wait for: its last is always taken. */
+  private due({ element, takenAt }: Binding): boolean {
+    return (
+      performance.now() - takenAt >= frameGapMs ||
+      (element instanceof HTMLVideoElement && (element.paused || element.seeking || element.readyState < 3))
+    );
   }
 
   add(element: HTMLCanvasElement | HTMLVideoElement): () => void {
@@ -67,6 +85,7 @@ export class Sources {
       busy: false,
       active: false,
       dirty: true,
+      takenAt: -Infinity,
       grab: () => grab(),
       stop: () => {
         stopped = true;
@@ -92,6 +111,7 @@ export class Sources {
         return;
       const size = binding.size ?? natural;
       binding.dirty = false;
+      binding.takenAt = performance.now();
       const frame = video ? decodedFrame(video, size) : null;
       if (frame) {
         const changed = resource.state !== "ready" || resource.width !== widthOf(frame) ||
@@ -127,7 +147,7 @@ export class Sources {
     if (element instanceof HTMLVideoElement) {
       const refresh = () => {
         binding.dirty = true;
-        if (binding.active) this.onFrame();
+        if (binding.active && this.due(binding)) this.onFrame();
       };
       if (typeof element.requestVideoFrameCallback === "function") {
         let handle = 0;
@@ -158,10 +178,19 @@ export class Sources {
       }
       // Paused videos still change frame when seeked or loaded.
       const once = () => { refresh(); this.invalidate(element); };
-      element.addEventListener("seeked", once);
+      // A looping clip also seeks, each time it starts again: that is only its next picture.
+      const seeked = () => (resource.state === "ready" ? refresh() : once());
+      const stoppedPlaying = () => {
+        if (binding.active && binding.dirty) this.onFrame();
+      };
+      element.addEventListener("pause", stoppedPlaying);
+      element.addEventListener("waiting", stoppedPlaying);
+      element.addEventListener("seeked", seeked);
       element.addEventListener("loadeddata", once);
       cleanups.push(() => {
-        element.removeEventListener("seeked", once);
+        element.removeEventListener("pause", stoppedPlaying);
+        element.removeEventListener("waiting", stoppedPlaying);
+        element.removeEventListener("seeked", seeked);
         element.removeEventListener("loadeddata", once);
       });
     } else {

@@ -37,4 +37,6 @@ export declare const padClass = "lg-pad";
 export declare const padScrollerClass = "lg-pad-scroller";
 export declare const tripwireClass = "lg-tripwire";
 export declare const freshClass = "lg-fresh";
+/** What the boost holds, styled inside its own shadow root. */
+export declare const boostCss = "\n.lg-boost-pacer{position:absolute;top:0;left:0;width:8px;height:8px;overflow:scroll;scrollbar-width:none;pointer-events:none}\n.lg-boost-pacer::-webkit-scrollbar{display:none}\n.lg-boost-pacer>*{visibility:hidden}\n.lg-boost-mark{position:absolute;top:0;left:0;width:1px;height:1px;pointer-events:none;background:color-mix(in srgb,currentColor 1%,transparent);animation:lg-rate 1s linear infinite}\n@keyframes lg-rate{to{transform:translateX(1px)}}\n";
 export declare function injectStyles(doc?: Document | undefined): void;

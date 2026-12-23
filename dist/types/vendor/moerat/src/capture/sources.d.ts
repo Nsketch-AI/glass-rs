@@ -1,13 +1,3 @@
-/**
- * Live sources: canvas and video elements whose frames are fed to the worker as they change.
- *
- * Each source owns one bitmap id. A new frame is uploaded under the same id, which the worker
- * writes in place when the size is unchanged (no item update, no repack); a size change
- * recaptures the element so its item's source rect follows. Videos are sampled with
- * `requestVideoFrameCallback` (or every animation frame while playing where that is missing);
- * canvases every animation frame while they are on screen. A frame is only grabbed when the
- * previous one has landed and the element is actually captured.
- */
 import type { BitmapStore } from "./bitmaps.js";
 import type { Resource } from "./types.js";
 export declare class Sources {
@@ -29,6 +19,8 @@ export declare class Sources {
         height: number;
     } | null): Resource | null;
     sample(underGlass: (element: Element) => boolean): void;
+    /** A video that stopped or ran out of data has no later frame to wait for: its last is always taken. */
+    private due;
     add(element: HTMLCanvasElement | HTMLVideoElement): () => void;
     private remove;
     dispose(): void;

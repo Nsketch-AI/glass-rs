@@ -33,17 +33,18 @@ function s(e, n, r, i) {
 //#endregion
 //#region vendor/moerat/src/core/tone.ts
 var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-pad", p = "lg-pad-scroller", m = "lg-tripwire", h = "lg-fresh", g = `
+.${u}{position:absolute;top:0;left:0;width:8px;height:8px;overflow:scroll;scrollbar-width:none;pointer-events:none}
+.${u}::-webkit-scrollbar{display:none}
+.${u}>*{visibility:hidden}
+.${d}{position:absolute;top:0;left:0;width:1px;height:1px;pointer-events:none;background:color-mix(in srgb,currentColor 1%,transparent);animation:lg-rate 1s linear infinite}
+@keyframes lg-rate{to{transform:translateX(1px)}}
+`, _ = `
 /* Keep a page-wide :focus-visible rule from drawing a second, square
    outline inside a capsule that already supplies its own focus ring. */
 [data-lg-field=composer]>input:focus-visible,[data-lg-field=search]:has(>[data-lg-search-ring])>input:focus-visible{outline:none}
 [data-lg-canvas]{position:absolute;display:block;z-index:-1;pointer-events:none;margin:0;padding:0;border:0;max-width:none;max-height:none;background:none}
 [data-lg-surface]{isolation:isolate}
 .${l}{position:fixed;top:0;left:0;width:1px;height:1px;pointer-events:none}
-.${u}{position:absolute;top:0;left:0;width:8px;height:8px;overflow:scroll;scrollbar-width:none;pointer-events:none}
-.${u}::-webkit-scrollbar{display:none}
-.${u}>*{visibility:hidden}
-.${d}{position:absolute;top:0;left:0;width:1px;height:1px;pointer-events:none;background:color-mix(in srgb,currentColor 1%,transparent);animation:lg-rate 1s linear infinite}
-@keyframes lg-rate{to{transform:translateX(1px)}}
 .${h}{position:fixed;top:0;left:0;width:1px;height:1px;pointer-events:none;animation:lg-scroll-fresh linear both;animation-timeline:scroll(root)}
 @keyframes lg-scroll-fresh{from,to{outline-color:transparent}}
 .${m}{position:absolute;left:0;width:1px;pointer-events:none;opacity:0;contain:strict}
@@ -555,16 +556,16 @@ var c = .5, l = "lg-boost", u = "lg-boost-pacer", d = "lg-boost-mark", f = "lg-p
   transition:background-color ${c}s ease,color ${c}s ease!important
 }
 }
-`, _ = /* @__PURE__ */ new WeakSet();
-function v(e = typeof document > "u" ? void 0 : document) {
-	if (!e || _.has(e)) return;
+`, v = /* @__PURE__ */ new WeakSet();
+function y(e = typeof document > "u" ? void 0 : document) {
+	if (!e || v.has(e)) return;
 	let t = e.head ?? e.documentElement;
 	if (!t) return;
-	_.add(e);
+	v.add(e);
 	let n = e.createElement("style");
-	n.setAttribute("data-lg-styles", ""), n.textContent = g, y(e, "liquid-glass") ? t.append(n) : t.prepend(n);
+	n.setAttribute("data-lg-styles", ""), n.textContent = _, b(e, "liquid-glass") ? t.append(n) : t.prepend(n);
 }
-function y(e, t) {
+function b(e, t) {
 	let n = typeof CSSLayerStatementRule < "u", r = typeof CSSLayerBlockRule < "u";
 	if (!n && !r) return !1;
 	let i = (e) => {
@@ -578,26 +579,26 @@ function y(e, t) {
 }
 //#endregion
 //#region vendor/moerat/src/core/spring.ts
-var b = {
+var x = {
 	displacement: 1e-4,
 	speed: .001
-}, x = (e = 0) => ({
+}, S = (e = 0) => ({
 	value: e,
 	velocity: 0,
 	target: e,
 	params: null,
 	active: !1
-}), S = (e) => ({
+}), C = (e) => ({
 	...e,
 	clamp: !0
 });
-function C(e, t, n, r) {
+function w(e, t, n, r) {
 	e.target = t, e.params = n, e.active = !0, r !== void 0 && (e.velocity = r);
 }
-function w(e, t) {
+function T(e, t) {
 	e.value = t, e.target = t, e.velocity = 0, e.active = !1;
 }
-function T(e, t, n, r) {
+function E(e, t, n, r) {
 	let i = o(e, t, n, r);
 	if (i) return i;
 	let a = 2 * Math.PI / e.response, s = e.dampingRatio;
@@ -621,12 +622,12 @@ function T(e, t, n, r) {
 		velocity: f * l * p + d * u * m
 	};
 }
-function E(e, t) {
+function D(e, t) {
 	if (!e.active || !e.params || !(t > 0)) return e.active;
-	let n = e.value - e.target, { offset: r, velocity: i } = T(e.params, n, e.velocity, t), a = e.params.clamp === !0 && (r === 0 || n !== 0 && Math.sign(r) !== Math.sign(n)), o = Math.abs(r) < b.displacement && Math.abs(i) < b.speed;
+	let n = e.value - e.target, { offset: r, velocity: i } = E(e.params, n, e.velocity, t), a = e.params.clamp === !0 && (r === 0 || n !== 0 && Math.sign(r) !== Math.sign(n)), o = Math.abs(r) < x.displacement && Math.abs(i) < x.speed;
 	return a || o ? (e.value = e.target, e.velocity = 0, e.active = !1) : (e.value = e.target + r, e.velocity = i), e.active;
 }
-function D(e, t, n, r, i) {
+function O(e, t, n, r, i) {
 	let a = 2 * Math.PI / r.response, o = t + (a * a * (n - e) - 2 * r.dampingRatio * a * t) * i;
 	return {
 		value: e + o * i,
@@ -635,35 +636,35 @@ function D(e, t, n, r, i) {
 }
 //#endregion
 //#region vendor/moerat/src/core/tint.ts
-var O = (e) => Math.min(1, Math.max(0, e));
-function k(e) {
-	return e === "clear" ? 0 : e === "tinted" ? 1 : e === void 0 || e === "default" || !Number.isFinite(e) ? .5 : O(e);
+var k = (e) => Math.min(1, Math.max(0, e));
+function A(e) {
+	return e === "clear" ? 0 : e === "tinted" ? 1 : e === void 0 || e === "default" || !Number.isFinite(e) ? .5 : k(e);
 }
 //#endregion
 //#region vendor/moerat/src/motion/range.ts
-var A = (e, t, n) => Math.min(Math.max(e, t), n);
-function j(e, { min: t, max: n, step: r }) {
+var j = (e, t, n) => Math.min(Math.max(e, t), n);
+function M(e, { min: t, max: n, step: r }) {
 	if (!(n > t)) return t;
-	let i = A(e, t, n);
+	let i = j(e, t, n);
 	if (r > 0) {
 		i = t + Math.round((i - t) / r) * r;
 		let e = (String(r).split(".")[1] ?? "").length;
-		i = A(Number(i.toFixed(e)), t, n);
+		i = j(Number(i.toFixed(e)), t, n);
 	}
 	return i;
 }
-var M = (e, { min: t, max: n }) => n > t ? A((e - t) / (n - t), 0, 1) : 0, N = (e, t, n) => j(n.min + (t > 0 ? A(e / t, 0, 1) : 0) * (n.max - n.min), n);
+var N = (e, { min: t, max: n }) => n > t ? j((e - t) / (n - t), 0, 1) : 0, P = (e, t, n) => M(n.min + (t > 0 ? j(e / t, 0, 1) : 0) * (n.max - n.min), n);
 //#endregion
 //#region vendor/moerat/src/core/rubber-band.ts
-function P(e, t, n = .55) {
+function F(e, t, n = .55) {
 	return !(t > 0) || e === 0 ? 0 : Math.sign(e) * (1 - 1 / (Math.abs(e) * n / t + 1)) * t;
 }
-function F(e, t, n, r, i = n) {
+function I(e, t, n, r, i = n) {
 	let a = e.x < t.x ? e.x - t.x : e.x > t.x + t.width ? e.x - t.x - t.width : 0, o = e.y < t.y ? e.y - t.y : e.y > t.y + t.height ? e.y - t.y - t.height : 0;
 	return {
-		x: P(a, n, r),
-		y: P(o, i, r)
+		x: F(a, n, r),
+		y: F(o, i, r)
 	};
 }
 //#endregion
-export { s as C, i as S, v as _, M as a, m as b, x as c, D as d, E as f, h as g, u as h, N as i, w as l, d as m, F as n, k as o, l as p, j as r, S as s, P as t, C as u, f as v, c as x, p as y };
+export { i as C, c as S, h as _, N as a, p as b, S as c, O as d, D as f, u as g, d as h, P as i, T as l, g as m, I as n, A as o, l as p, M as r, C as s, F as t, w as u, y as v, s as w, m as x, f as y };

@@ -13,7 +13,9 @@
  * The empty rAF loop also paces the boost that keeps ProMotion at 120 Hz.
  *
  * With nothing moving for 400 ms the loop parks: no timers, no rAF. It wakes on any request,
- * and an IntersectionObserver tripwire wakes it as soon as the page scrolls. The boost is held
+ * and an IntersectionObserver tripwire wakes it as soon as the page scrolls. A new picture under
+ * still glass (a playing video) is not motion: `refresh` draws it on a single rAF and leaves the
+ * loop parked, so a video in view doesn't hold the display at 120 Hz. The boost is held
  * for another second after parking, so a quick follow-up gesture starts at 120 Hz.
  */
 import type { Telemetry } from "./telemetry.js";
@@ -26,6 +28,9 @@ export declare const loop: {
     readonly holdMs: 1000;
     readonly parkAfterMs: 400;
     readonly framesInFlight: 2;
+    /** On a phone, new pictures under still glass (videos, each on its own beat) are drawn at most
+     * this often. */
+    readonly refreshHz: 30;
     /** Keep real time at 30 Hz and across missed frames. Bound long stalls
      * to the 100 ms window used by the substepped motion machines. */
     readonly stepCapFrames: 12;
@@ -35,16 +40,20 @@ export declare const minFrameMs: number;
 export interface PacerOptions {
     /** True where `GestureEvent` exists: use the phase-locked timer loop and the boost. */
     readonly gesture: boolean;
+    /** An iPhone or iPad: spend less on pictures that change under still glass. */
+    readonly touchDevice: boolean;
     readonly boost: Boost | null;
     readonly telemetry: Telemetry;
     /** Read inputs for this tick (controllers). Runs every tick, drawn or not. */
     sample(now: number): void;
     /**
-     * `draw`: something changed or is moving, so a frame is due. `awake`: keep ticking even
-     * without drawing (a finger is down, the page may still be scrolling).
+     * `draw`: something changed or is moving, so a frame is due. `motion`: something is moving, so
+     * more frames follow. `awake`: keep ticking even without drawing (a finger is down, the page
+     * may still be scrolling).
      */
     wants(now: number): {
         draw: boolean;
+        motion: boolean;
         awake: boolean;
     };
     /** Frames posted and not yet presented. */
@@ -58,6 +67,8 @@ export interface PacerOptions {
 }
 export interface Pacer {
     wake(): void;
+    /** Draw what changed under the glass on the next frame, without starting the loop. */
+    refresh(): void;
     /** Draw now, without waiting for the next frame: the first frame of a scene that just started. */
     drawNow(): void;
     /** Keep the boost running regardless of motion (a finger is down). */

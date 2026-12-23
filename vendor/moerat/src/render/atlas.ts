@@ -71,7 +71,7 @@ interface Page {
   shelves: Shelf[];
   /** Height used by shelves so far. */
   top: number;
-  /** A page made for one bitmap larger than a shared page. */
+  /** A page made for one bitmap: a live video, or one larger than a shared page. */
   dedicated: boolean;
 }
 
@@ -249,11 +249,11 @@ export class Atlas {
     const width = widthOf(image);
     const height = heightOf(image);
     if (width === 0 || height === 0) return null;
-    let placed = this.allocate(width, height);
+    let placed = this.allocate(width, height, this.live.has(id));
     if (!placed && this.dead > 0) {
       // Out of room with holes left by released bitmaps: pack everything again, tightly.
       this.repack(id);
-      placed = this.allocate(width, height);
+      placed = this.allocate(width, height, this.live.has(id));
     }
     if (!placed) {
       this.dropped.add(id);
@@ -264,8 +264,11 @@ export class Atlas {
     return placed;
   }
 
-  private allocate(width: number, height: number): Placement | null {
+  private allocate(width: number, height: number, live: boolean): Placement | null {
     if (width > this.maxSize || height > this.maxSize) return null;
+    // A video comes and goes with scrolling, and a few fill a 16 MB page and open a 64 MB one that
+    // outlives them. In a texture of its own it costs its size, and gives it back when it leaves.
+    if (live) return this.dedicate(width, height);
     if (width + GAP > this.pageSize || height + GAP > this.pageSize)
       return this.dedicate(width, height);
     for (let index = 0; index < this.pages.length; index += 1) {
@@ -353,7 +356,7 @@ export class Atlas {
       .sort(([, a], [, b]) => heightOf(b.image) - heightOf(a.image));
     for (const [id, entry] of order) {
       entry.placement = null;
-      const placed = this.allocate(widthOf(entry.image), heightOf(entry.image));
+      const placed = this.allocate(widthOf(entry.image), heightOf(entry.image), this.live.has(id));
       if (!placed) {
         this.dropped.add(id);
         continue;

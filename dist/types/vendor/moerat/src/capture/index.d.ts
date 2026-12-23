@@ -89,6 +89,8 @@ export interface CaptureHost {
     send(patch: DisplayListPatch, transfer: Transferable[]): void;
     /** Something changed under glass: the scene should draw a frame. */
     requestFrame(): void;
+    /** A live source has a new picture: draw it, though nothing moves. Else `requestFrame`. */
+    refresh?(): void;
     /**
      * Whether the scene is animating. Idle-time capture of what no glass shows waits until it
      * isn't (at most `IDLE_DEFER_MS`), so it doesn't take frame time from the motion.

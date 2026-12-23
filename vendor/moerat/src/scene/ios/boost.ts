@@ -7,11 +7,15 @@
  * which keeps the page compositing every frame. Neither is visible: the scroller's content is
  * `visibility: hidden` and the mark is 1% of the current colour, one pixel at the corner.
  *
+ * It all sits in a closed shadow root: scroll events don't leave one. In the page itself they
+ * reach every capturing scroll listener, the scene's included, which took them for the page
+ * scrolling and kept the loop, and so the boost, running for good.
+ *
  * The boost is paced from an rAF loop (the pacer's empty one), so it runs only while that loop
  * does, plus a hold after the last motion.
  */
 
-import { boostClass, boostMarkClass, boostPacerClass } from "../styles";
+import { boostClass, boostCss, boostMarkClass, boostPacerClass } from "../styles";
 
 /** Native smooth scroll period and travel. */
 export const boostPeriodMs = 250;
@@ -32,12 +36,16 @@ export function createBoost(parent: HTMLElement = document.body): Boost {
   host.className = boostClass;
   host.setAttribute("aria-hidden", "true");
   host.setAttribute("data-lg-ignore", "");
+  const inside = host.attachShadow({ mode: "closed" });
+  const style = document.createElement("style");
+  style.textContent = boostCss;
+  inside.append(style);
   const pacer = document.createElement("div");
   pacer.className = boostPacerClass;
   const content = document.createElement("div");
   content.style.height = `${boostTravelPx * 2}px`;
   pacer.append(content);
-  host.append(pacer);
+  inside.append(pacer);
   parent.append(host);
   const mark = document.createElement("span");
   mark.className = boostMarkClass;
@@ -56,7 +64,7 @@ export function createBoost(parent: HTMLElement = document.body): Boost {
     start() {
       if (started) return;
       started = true;
-      host.append(mark);
+      inside.append(mark);
     },
     rest() {
       started = false;

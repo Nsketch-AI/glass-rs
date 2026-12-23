@@ -13,7 +13,9 @@
  * The empty rAF loop also paces the boost that keeps ProMotion at 120 Hz.
  *
  * With nothing moving for 400 ms the loop parks: no timers, no rAF. It wakes on any request,
- * and an IntersectionObserver tripwire wakes it as soon as the page scrolls. The boost is held
+ * and an IntersectionObserver tripwire wakes it as soon as the page scrolls. A new picture under
+ * still glass (a playing video) is not motion: `refresh` draws it on a single rAF and leaves the
+ * loop parked, so a video in view doesn't hold the display at 120 Hz. The boost is held
  * for another second after parking, so a quick follow-up gesture starts at 120 Hz.
  */
 
@@ -30,6 +32,9 @@ export const loop = {
   holdMs: 1000,
   parkAfterMs: 400,
   framesInFlight: 2,
+  /** On a phone, new pictures under still glass (videos, each on its own beat) are drawn at most
+   * this often. */
+  refreshHz: 30,
   /** Keep real time at 30 Hz and across missed frames. Bound long stalls
    * to the 100 ms window used by the substepped motion machines. */
   stepCapFrames: 12,
@@ -44,15 +49,18 @@ const sampleMs = 1000 / loop.displayHz / loop.samplesPerFrame;
 export interface PacerOptions {
   /** True where `GestureEvent` exists: use the phase-locked timer loop and the boost. */
   readonly gesture: boolean;
+  /** An iPhone or iPad: spend less on pictures that change under still glass. */
+  readonly touchDevice: boolean;
   readonly boost: Boost | null;
   readonly telemetry: Telemetry;
   /** Read inputs for this tick (controllers). Runs every tick, drawn or not. */
   sample(now: number): void;
   /**
-   * `draw`: something changed or is moving, so a frame is due. `awake`: keep ticking even
-   * without drawing (a finger is down, the page may still be scrolling).
+   * `draw`: something changed or is moving, so a frame is due. `motion`: something is moving, so
+   * more frames follow. `awake`: keep ticking even without drawing (a finger is down, the page
+   * may still be scrolling).
    */
-  wants(now: number): { draw: boolean; awake: boolean };
+  wants(now: number): { draw: boolean; motion: boolean; awake: boolean };
   /** Frames posted and not yet presented. */
   inFlight(): number;
   /** Draw a frame; `dt` is seconds of motion to advance. Returns whether a frame was posted. */
@@ -65,6 +73,8 @@ export interface PacerOptions {
 
 export interface Pacer {
   wake(): void;
+  /** Draw what changed under the glass on the next frame, without starting the loop. */
+  refresh(): void;
   /** Draw now, without waiting for the next frame: the first frame of a scene that just started. */
   drawNow(): void;
   /** Keep the boost running regardless of motion (a finger is down). */
@@ -79,6 +89,7 @@ export function createPacer(options: PacerOptions): Pacer {
   let destroyed = false;
   let running = false;
   let frame = 0;
+  let still = 0;
   let portTimer = 0;
   const clearPortTimer = () => {
     if (!portTimer) return;
@@ -166,7 +177,7 @@ export function createPacer(options: PacerOptions): Pacer {
     }
     woken = false;
     lastPollAt = now;
-    const { draw: wants, awake } = options.wants(now);
+    const { draw: wants, motion, awake } = options.wants(now);
     const dt = Math.min(Math.max(0, now - lastStepAt) / 1000, loop.stepCapFrames / loop.displayHz);
     if (
       wants &&
@@ -182,20 +193,55 @@ export function createPacer(options: PacerOptions): Pacer {
         if (wanted && now - previous >= frameGapMs && Number.isFinite(previous))
           telemetry.tick(TelemetryCounter.gap, now - previous);
       }
-      activeAt = now;
+      if (motion) activeAt = now;
     } else if (wants && now - lastStepAt >= minFrameMs) {
       // The worker is behind, or still compiling its first frame: motion keeps time, and the next
       // posted frame shows where it got to instead of motion freezing until the worker catches up.
       lastStepAt = now;
       options.step(now, dt);
-      activeAt = now;
+      if (motion) activeAt = now;
     } else if (!wants && !awake) {
       // Idle time must not count as motion when something starts again.
       lastStepAt = now;
     }
     wanted = wants;
-    if (!wants && !awake && now - activeAt > loop.parkAfterMs) park();
-    else schedule();
+    if (motion || awake || now - activeAt <= loop.parkAfterMs) {
+      schedule();
+      return;
+    }
+    // The frame just drawn can have set something moving, like a tone fading to suit it.
+    const after = options.wants(now);
+    if (after.motion) {
+      activeAt = now;
+      schedule();
+      return;
+    }
+    park();
+    // A frame may still be owed: a video's, or one the worker had no room for.
+    if (after.draw) pacer.refresh();
+  };
+
+  const onStill = (at: number) => {
+    still = 0;
+    if (destroyed || running || document.visibilityState === "hidden") return;
+    // Half a 120 Hz frame early, so a 30 fps video keeps its beat.
+    const early =
+      options.touchDevice && at - lastDrawAt < 1000 / loop.refreshHz - 500 / loop.displayHz;
+    if (early || options.inFlight() >= loop.framesInFlight) {
+      still = requestAnimationFrame(onStill);
+      return;
+    }
+    const { draw, motion, awake } = options.wants(at);
+    if (motion || awake) {
+      pacer.wake();
+      return;
+    }
+    if (!draw) return;
+    lastStepAt = at;
+    lastDrawAt = at;
+    if (options.draw(at, 1 / 60)) telemetry.tick(TelemetryCounter.frame);
+    // The new picture can set something moving, like a tone fading to suit it.
+    if (options.wants(at).motion) pacer.wake();
   };
 
   const schedule = () => {
@@ -243,6 +289,10 @@ export function createPacer(options: PacerOptions): Pacer {
     get running() {
       return running;
     },
+    refresh() {
+      if (destroyed || running || still || document.visibilityState === "hidden") return;
+      still = requestAnimationFrame(onStill);
+    },
     drawNow() {
       if (destroyed || document.visibilityState === "hidden") return;
       if (frame) cancelAnimationFrame(frame);
@@ -274,6 +324,7 @@ export function createPacer(options: PacerOptions): Pacer {
     destroy() {
       destroyed = true;
       running = false;
+      cancelAnimationFrame(still);
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
       clearPortTimer();
