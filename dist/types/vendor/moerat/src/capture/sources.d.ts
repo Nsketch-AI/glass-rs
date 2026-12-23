@@ -19,7 +19,7 @@ export declare class Sources {
         height: number;
     } | null): Resource | null;
     sample(underGlass: (element: Element) => boolean): void;
-    /** A stopped video has no later frame to wait for: its last one is always taken. */
+    /** A video that stopped or ran out of data has no later frame to wait for: its last is always taken. */
     private due;
     add(element: HTMLCanvasElement | HTMLVideoElement): () => void;
     private remove;

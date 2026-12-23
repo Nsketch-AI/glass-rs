@@ -10,7 +10,7 @@ import { decodedFrame, widthOf, heightOf } from "../frame-source";
  * previous one has landed and the element is actually captured.
  */
 
-import { hasGestureEvents } from "../scene/ios/detect";
+import { isAppleTouchDevice } from "../scene/ios/detect";
 import type { BitmapStore } from "./bitmaps";
 import { bitmapOf, canvasReadable, videoReadable } from "./media";
 import type { Resource } from "./types";
@@ -20,7 +20,7 @@ import type { Resource } from "./types";
  * processor before the GPU gets it, for every video under the glass: at half a 30 fps video's rate
  * the blur hides the difference, and the phone does half the work.
  */
-const frameGapMs = hasGestureEvents() ? 60 : 0;
+const frameGapMs = isAppleTouchDevice() ? 60 : 0;
 
 interface Binding {
   readonly element: HTMLCanvasElement | HTMLVideoElement;
@@ -64,11 +64,11 @@ export class Sources {
     }
   }
 
-  /** A stopped video has no later frame to wait for: its last one is always taken. */
+  /** A video that stopped or ran out of data has no later frame to wait for: its last is always taken. */
   private due({ element, takenAt }: Binding): boolean {
     return (
       performance.now() - takenAt >= frameGapMs ||
-      (element instanceof HTMLVideoElement && (element.paused || element.seeking))
+      (element instanceof HTMLVideoElement && (element.paused || element.seeking || element.readyState < 3))
     );
   }
 
@@ -178,15 +178,19 @@ export class Sources {
       }
       // Paused videos still change frame when seeked or loaded.
       const once = () => { refresh(); this.invalidate(element); };
+      // A looping clip also seeks, each time it starts again: that is only its next picture.
+      const seeked = () => (resource.state === "ready" ? refresh() : once());
       const stoppedPlaying = () => {
         if (binding.active && binding.dirty) this.onFrame();
       };
       element.addEventListener("pause", stoppedPlaying);
-      element.addEventListener("seeked", once);
+      element.addEventListener("waiting", stoppedPlaying);
+      element.addEventListener("seeked", seeked);
       element.addEventListener("loadeddata", once);
       cleanups.push(() => {
         element.removeEventListener("pause", stoppedPlaying);
-        element.removeEventListener("seeked", once);
+        element.removeEventListener("waiting", stoppedPlaying);
+        element.removeEventListener("seeked", seeked);
         element.removeEventListener("loadeddata", once);
       });
     } else {

@@ -974,6 +974,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
 
   const pacer = createPacer({
     gesture,
+    touchDevice: isAppleTouchDevice(),
     boost,
     telemetry,
     sample() {

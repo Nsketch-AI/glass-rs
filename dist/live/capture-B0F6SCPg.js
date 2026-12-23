@@ -1,6 +1,6 @@
 import { n as e } from "./stacking-CzR2aiTz.js";
 import { a as t, i as n, n as r, r as i } from "./segment-density-BzVzsIKi.js";
-import { t as a } from "./detect-D6BpKY_x.js";
+import { n as a } from "./detect-D6BpKY_x.js";
 //#region vendor/moerat/src/frame-source.ts
 var o = (e) => "displayWidth" in e ? e.displayWidth : e.width, s = (e) => "displayHeight" in e ? e.displayHeight : e.height, c;
 function l(e, t) {
@@ -852,7 +852,7 @@ var be = a() ? 60 : 0, xe = class {
 		for (let t of this.bindings.values()) t.element instanceof HTMLCanvasElement || (t.active = t.size !== null && e(t.element), t.active && t.dirty && this.due(t) && t.grab());
 	}
 	due({ element: e, takenAt: t }) {
-		return performance.now() - t >= be || e instanceof HTMLVideoElement && (e.paused || e.seeking);
+		return performance.now() - t >= be || e instanceof HTMLVideoElement && (e.paused || e.seeking || e.readyState < 3);
 	}
 	add(e) {
 		let t = this.bindings.get(e);
@@ -921,13 +921,13 @@ var be = a() ? 60 : 0, xe = class {
 					e.removeEventListener("play", o), cancelAnimationFrame(n);
 				}), o();
 			}
-			let n = () => {
+			let o = () => {
 				t(), this.invalidate(e);
-			}, o = () => {
+			}, s = () => n.state === "ready" ? t() : o(), c = () => {
 				a.active && a.dirty && this.onFrame();
 			};
-			e.addEventListener("pause", o), e.addEventListener("seeked", n), e.addEventListener("loadeddata", n), i.push(() => {
-				e.removeEventListener("pause", o), e.removeEventListener("seeked", n), e.removeEventListener("loadeddata", n);
+			e.addEventListener("pause", c), e.addEventListener("waiting", c), e.addEventListener("seeked", s), e.addEventListener("loadeddata", o), i.push(() => {
+				e.removeEventListener("pause", c), e.removeEventListener("waiting", c), e.removeEventListener("seeked", s), e.removeEventListener("loadeddata", o);
 			});
 		} else {
 			let t = 0, n = !0, a = () => {

@@ -32,7 +32,8 @@ export const loop = {
   holdMs: 1000,
   parkAfterMs: 400,
   framesInFlight: 2,
-  /** New pictures under still glass (videos, each on its own beat) are drawn at most this often. */
+  /** On a phone, new pictures under still glass (videos, each on its own beat) are drawn at most
+   * this often. */
   refreshHz: 30,
   /** Keep real time at 30 Hz and across missed frames. Bound long stalls
    * to the 100 ms window used by the substepped motion machines. */
@@ -48,6 +49,8 @@ const sampleMs = 1000 / loop.displayHz / loop.samplesPerFrame;
 export interface PacerOptions {
   /** True where `GestureEvent` exists: use the phase-locked timer loop and the boost. */
   readonly gesture: boolean;
+  /** An iPhone or iPad: spend less on pictures that change under still glass. */
+  readonly touchDevice: boolean;
   readonly boost: Boost | null;
   readonly telemetry: Telemetry;
   /** Read inputs for this tick (controllers). Runs every tick, drawn or not. */
@@ -202,18 +205,28 @@ export function createPacer(options: PacerOptions): Pacer {
       lastStepAt = now;
     }
     wanted = wants;
-    if (!motion && !awake && now - activeAt > loop.parkAfterMs) {
-      park();
-      // A frame may still be owed: a video's, or one the worker had no room for.
-      if (options.wants(now).draw) pacer.refresh();
-    } else schedule();
+    if (motion || awake || now - activeAt <= loop.parkAfterMs) {
+      schedule();
+      return;
+    }
+    // The frame just drawn can have set something moving, like a tone fading to suit it.
+    const after = options.wants(now);
+    if (after.motion) {
+      activeAt = now;
+      schedule();
+      return;
+    }
+    park();
+    // A frame may still be owed: a video's, or one the worker had no room for.
+    if (after.draw) pacer.refresh();
   };
 
   const onStill = (at: number) => {
     still = 0;
     if (destroyed || running || document.visibilityState === "hidden") return;
     // Half a 120 Hz frame early, so a 30 fps video keeps its beat.
-    const early = at - lastDrawAt < 1000 / loop.refreshHz - 500 / loop.displayHz;
+    const early =
+      options.touchDevice && at - lastDrawAt < 1000 / loop.refreshHz - 500 / loop.displayHz;
     if (early || options.inFlight() >= loop.framesInFlight) {
       still = requestAnimationFrame(onStill);
       return;

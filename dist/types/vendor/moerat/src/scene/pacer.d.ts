@@ -28,7 +28,8 @@ export declare const loop: {
     readonly holdMs: 1000;
     readonly parkAfterMs: 400;
     readonly framesInFlight: 2;
-    /** New pictures under still glass (videos, each on its own beat) are drawn at most this often. */
+    /** On a phone, new pictures under still glass (videos, each on its own beat) are drawn at most
+     * this often. */
     readonly refreshHz: 30;
     /** Keep real time at 30 Hz and across missed frames. Bound long stalls
      * to the 100 ms window used by the substepped motion machines. */
@@ -39,6 +40,8 @@ export declare const minFrameMs: number;
 export interface PacerOptions {
     /** True where `GestureEvent` exists: use the phase-locked timer loop and the boost. */
     readonly gesture: boolean;
+    /** An iPhone or iPad: spend less on pictures that change under still glass. */
+    readonly touchDevice: boolean;
     readonly boost: Boost | null;
     readonly telemetry: Telemetry;
     /** Read inputs for this tick (controllers). Runs every tick, drawn or not. */

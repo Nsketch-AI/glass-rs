@@ -294,6 +294,8 @@ test("round buttons use local tint, accept zero and inherit the scene again", as
 async function openPhoneFeed(page) {
   await page.addInitScript(() => {
     window.GestureEvent = class {};
+    Object.defineProperty(navigator, "platform", { get: () => "MacIntel" });
+    Object.defineProperty(navigator, "maxTouchPoints", { get: () => 5 });
     window.ticks = window.scrolls = window.frames = window.taken = 0;
     const post = MessagePort.prototype.postMessage;
     MessagePort.prototype.postMessage = function (...args) {
@@ -325,6 +327,10 @@ test("on a phone the frame loop stops when nothing moves", async ({ page }) => {
   await openPhoneFeed(page);
   await page.locator("video").evaluate(video => video.pause());
   expect(await quietly(page)).toEqual({ ticks: 0, scrolls: 0, frames: 0, taken: 0 });
+  // Nor does a clip going round again start it, which it reports as a seek. Its picture is drawn.
+  await page.locator("video").evaluate(video => video.dispatchEvent(new Event("seeked")));
+  await expect.poll(() => page.evaluate(() => window.frames)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.ticks)).toBe(0);
   // It still starts again for a touch, which lands on the pad over the control.
   await page.getByRole("radiogroup", { name: "Feed" }).getByRole("radio", { name: "Two" }).tap({ force: true });
   await expect.poll(() => page.evaluate(() => window.ticks)).toBeGreaterThan(20);

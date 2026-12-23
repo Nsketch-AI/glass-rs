@@ -260,9 +260,9 @@ function he(e, t, n = !1) {
 //#endregion
 //#region vendor/moerat/src/react/scene.tsx
 var ge = null, Q = null, _e = () => ge ??= Promise.all([
-	import("./engine--EY1jdVN.js"),
+	import("./engine-W8pdXMbS.js"),
 	import("./client-DCRKnu41.js").then((e) => (e.warmRenderWorker(), e)),
-	import("./capture-BHCNkrDb.js")
+	import("./capture-B0F6SCPg.js")
 ]).then(([e, t, n]) => (e.primeEngineModules(t.createRenderClient, n.createCapture), Q = e), (e) => {
 	throw ge = null, e;
 }), ve = () => {
